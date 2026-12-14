@@ -6,7 +6,7 @@ transport in step. Times are in seconds, regions in file samples.
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QSettings, Signal
 
 from ..audio_io import Audio
 from ..dsp import EnvelopePyramid, StftParams
@@ -25,6 +25,7 @@ class ViewState(QObject):
     region_changed = Signal(object)              # (start, end) in samples, or None
     cursor_changed = Signal(int)                 # cursor (playback start) in samples
     params_changed = Signal()                    # STFT/RMS parameters or analysis channel
+    levels_changed = Signal()                    # calibration or reference level
 
     MIN_VIEW_S = 0.002
 
@@ -40,6 +41,54 @@ class ViewState(QObject):
         self.region: tuple[int, int] | None = None
         self.cursor = 0
         self.view = (0.0, 1.0)
+        # calibration: a level of cal_dbfs (RMS, AES17) corresponds to cal_level in dB SPL (e.g. a calibrator
+        # with 94 dB SPL recorded at -20 dBFS). Saved, because it belongs to the measurement setup.
+        s = QSettings()
+        self.cal_on = s.value("calibration/on", False, bool)
+        self.cal_dbfs = s.value("calibration/dbfs", -20.0, float)
+        self.cal_level = s.value("calibration/level", 94.0, float)
+        self.ref_on = s.value("reference/on", False, bool)
+        self.ref_dbfs = s.value("reference/dbfs", -18.0, float)     # stored in dBFS, shown in the display unit
+
+    # ------------------------------------------------------------------ levels: calibration and reference
+    @property
+    def level_offset(self) -> float:
+        """Add to a level in dBFS to get the displayed level (dB SPL when calibrated)."""
+        return self.cal_level - self.cal_dbfs if self.cal_on else 0.0
+
+    @property
+    def level_unit(self) -> str:
+        return "dB SPL" if self.cal_on else "dBFS"
+
+    def set_calibration(self, on: bool, dbfs: float | None = None, level: float | None = None):
+        self.cal_on = bool(on)
+        if dbfs is not None:
+            self.cal_dbfs = float(dbfs)
+        if level is not None:
+            self.cal_level = float(level)
+        s = QSettings()
+        s.setValue("calibration/on", self.cal_on)
+        s.setValue("calibration/dbfs", self.cal_dbfs)
+        s.setValue("calibration/level", self.cal_level)
+        self.levels_changed.emit()
+
+    def set_reference(self, on: bool, display_level: float | None = None):
+        """Reference line; ``display_level`` in the current display unit (dBFS or dB SPL)."""
+        self.ref_on = bool(on)
+        if display_level is not None:
+            self.ref_dbfs = float(display_level) - self.level_offset
+        s = QSettings()
+        s.setValue("reference/on", self.ref_on)
+        s.setValue("reference/dbfs", self.ref_dbfs)
+        self.levels_changed.emit()
+
+    def region_rms_dbfs(self) -> float | None:
+        """RMS level (AES17) of the analysis channel in the region, or None without a region."""
+        if self.audio is None or self.region is None:
+            return None
+        from ..dsp.level import rms_dbfs
+        a, b = self.region
+        return rms_dbfs(self.mono[a:b])
 
     # ------------------------------------------------------------------ audio
     def set_audio(self, audio: Audio):

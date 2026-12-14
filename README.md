@@ -4,7 +4,7 @@
 
 **English:** A free tool to view and listen to audio files: waveform, spectrogram with block spectrum, level over time and looped playback. Developed alongside the course *Signal Processing 2* at Jade University of Applied Sciences; runs on Linux, Windows and macOS. User interface in English and German.
 
-**Stand / Status:** 0.6.0, auf dem Weg zu 1.0 / on the way to 1.0. Planung / plan: [planAA.md](planAA.md) (Deutsch).
+**Stand / Status:** 0.7.0, auf dem Weg zu 1.0 / on the way to 1.0. Planung / plan: [planAA.md](planAA.md) (Deutsch).
 
 ## Installieren und starten / Install and run
 

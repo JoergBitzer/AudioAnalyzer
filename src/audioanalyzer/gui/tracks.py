@@ -833,34 +833,135 @@ class BlockRow(TrackRow):
 
 # ---------------------------------------------------------------------------------------------- RMS
 class RmsRow(TrackRow):
+    """RMS level over time (AES17). Optional calibration (a dBFS value corresponds to a level in dB SPL) and a
+    reference line (e.g. a target level)."""
+
     BLOCKS_S = (0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0)
+    RANGE_DBFS = (-80.0, 3.0)
 
     def __init__(self, state: ViewState, scroll):
         self.state = state
         self.plot = TimePlot(state, show_block=False)
-        self.plot.setLabel("left", self.tr("RMS"), units="dBFS")
-        self.plot.setYRange(-80, 3, padding=0)
-        self.curve = self.plot.plot(pen=pg.mkPen("#1f77b4", width=1.5), stepMode=None)
-        super().__init__(self.tr("RMS level"), self.plot, None, 170)
+        self.plot.getAxis("left").enableAutoSIPrefix(False)
+        self.curve = self.plot.plot(pen=pg.mkPen("#1f77b4", width=1.5))
+        self.ref_line = pg.InfiniteLine(angle=0, pen=pg.mkPen((214, 39, 40), width=1.5, style=Qt.PenStyle.DashLine),
+                                        label="", labelOpts={"position": 0.02, "color": (214, 39, 40),
+                                                             "anchors": [(0, 1), (0, 1)]})
+        self.ref_line.setZValue(15)
+        self.plot.addItem(self.ref_line, ignoreBounds=True)
+        super().__init__(self.tr("RMS level"), self.plot, None, 200)
+        self._offset_shown = state.level_offset
+        self.plot.setYRange(*(np.array(self.RANGE_DBFS) + self._offset_shown), padding=0)
+        self._build_controls()
         TimeInteraction(self.plot, scroll)
         state.audio_changed.connect(self.recompute)
         state.params_changed.connect(self.recompute)
+        state.levels_changed.connect(self._on_levels)
+        state.region_changed.connect(lambda r: self._update_region_label())
+        self._on_levels()
+
+    # ------------------------------------------------------------------ controls
+    def _build_controls(self):
+        h = self.header
+        self.cmb_block = QComboBox()
+        for b in self.BLOCKS_S:
+            self.cmb_block.addItem(f"{b * 1000:g} ms", b)
+        self.cmb_block.setCurrentIndex(max(0, self.cmb_block.findData(self.state.rms_block_s)))
+        self.cmb_block.activated.connect(lambda _i: self.state.set_rms_block(self.cmb_block.currentData()))
+        self.chk_ref = QToolButton(checkable=True)
+        self.spin_ref = _small_spin(-200, 200, 1, "", 1)
+        self.chk_cal = QToolButton(checkable=True)
+        self.spin_cal_dbfs = _small_spin(-200, 20, 2, " dBFS", 1)
+        self.spin_cal_level = _small_spin(-50, 200, 1, " dB SPL", 1)
+        self.btn_cal_region = QToolButton()
+        self.lbl_corr = QLabel("≙")
+        self.lbl_region = QLabel()
+        for w in (self.lbl_region, QLabel("  "), self.cmb_block, QLabel("  "), self.chk_ref, self.spin_ref,
+                  QLabel("  "), self.chk_cal, self.spin_cal_dbfs, self.lbl_corr, self.spin_cal_level,
+                  self.btn_cal_region):
+            h.addWidget(w)
+        st = self.state
+        self.chk_ref.toggled.connect(lambda on: st.set_reference(on))
+        self.spin_ref.valueChanged.connect(lambda v: st.set_reference(True, v))
+        self.chk_cal.toggled.connect(lambda on: st.set_calibration(on))
+        self.spin_cal_dbfs.valueChanged.connect(lambda v: st.set_calibration(st.cal_on, dbfs=v))
+        self.spin_cal_level.valueChanged.connect(lambda v: st.set_calibration(st.cal_on, level=v))
+        self.btn_cal_region.clicked.connect(self.calibrate_from_region)
+
+    def calibrate_from_region(self):
+        """The RMS of the region (e.g. a calibrator tone) corresponds to the entered dB SPL value."""
+        lv = self.state.region_rms_dbfs()
+        if lv is not None:
+            self.state.set_calibration(True, dbfs=lv)
+
+    def _sync_controls(self):
+        st = self.state
+        pairs = ((self.chk_ref, st.ref_on), (self.chk_cal, st.cal_on))
+        for w, v in pairs:
+            w.blockSignals(True)
+            w.setChecked(v)
+            w.blockSignals(False)
+        for w, v in ((self.spin_ref, st.ref_dbfs + st.level_offset), (self.spin_cal_dbfs, st.cal_dbfs),
+                     (self.spin_cal_level, st.cal_level)):
+            w.blockSignals(True)
+            w.setValue(v)
+            w.blockSignals(False)
+        self.spin_ref.setSuffix(" " + st.level_unit)
+        self.spin_ref.setEnabled(st.ref_on)
+        for w in (self.spin_cal_dbfs, self.spin_cal_level, self.lbl_corr, self.btn_cal_region):
+            w.setEnabled(st.cal_on)
+        self.btn_cal_region.setEnabled(st.cal_on and st.region is not None)
+
+    def _on_levels(self):
+        st = self.state
+        off = st.level_offset
+        lo, hi = self.plot.getPlotItem().vb.viewRange()[1]
+        self.plot.setYRange(lo + off - self._offset_shown, hi + off - self._offset_shown, padding=0)
+        self._offset_shown = off
+        self.ref_line.setValue(st.ref_dbfs + off)
+        self.ref_line.setVisible(st.ref_on)
+        self.ref_line.label.setFormat(self.tr("reference {v} {u}").format(v=fmt_num(st.ref_dbfs + off, 1),
+                                                                         u=st.level_unit))
+        self.plot.setLabel("left", self.tr("RMS") + f" ({st.level_unit})")
+        self._sync_controls()
+        self.recompute()
+
+    def _update_region_label(self):
+        st = self.state
+        lv = st.region_rms_dbfs()
+        if lv is None:
+            self.lbl_region.setText("")
+        else:
+            text = self.tr("region: {v} dBFS").format(v=fmt_num(lv, 1))
+            if st.cal_on:
+                text += " ≙ " + fmt_num(lv + st.level_offset, 1) + " dB SPL"
+            self.lbl_region.setText(text)
+        self.btn_cal_region.setEnabled(st.cal_on and st.region is not None)
 
     def retranslate(self):
-        self.plot.setLabel("left", self.tr("RMS"), units="dBFS")
-        self.title.setText("<b>" + self.tr("RMS level") + "</b>")
-        self.recompute()
+        self.chk_ref.setText(self.tr("Reference"))
+        self.chk_ref.setToolTip(self.tr("Show a reference line, e.g. a target level"))
+        self.chk_cal.setText(self.tr("Calibration"))
+        self.chk_cal.setToolTip(self.tr("Show levels in dB SPL: the entered dBFS value (RMS, AES17) corresponds "
+                                        "to the entered sound pressure level"))
+        self.btn_cal_region.setText(self.tr("from region"))
+        self.btn_cal_region.setToolTip(self.tr("Use the RMS of the region (e.g. a recorded calibrator tone) as the "
+                                               "dBFS value"))
+        self.cmb_block.setToolTip(self.tr("Block length"))
+        self._on_levels()
 
     def recompute(self):
         st = self.state
+        self._update_region_label()
         if st.audio is None:
+            self.title.setText("<b>" + self.tr("RMS level") + "</b>")
             return
         n = max(1, int(round(st.rms_block_s * st.fs)))
         t, lv = rms_track(st.mono, st.fs, n)
-        self.curve.setData(t, lv)
+        self.curve.setData(t, lv + st.level_offset)
+        self.cmb_block.setCurrentIndex(max(0, self.cmb_block.findData(st.rms_block_s)))
         self.title.setText("<b>" + self.tr("RMS level") + "</b> &nbsp; "
-                           + self.tr("block {b} ms, AES17 (sine with full-scale peak = 0 dBFS), channel: {c}").format(
-                               b=fmt_num(st.rms_block_s * 1000, 0), c=channel_label(self, st)))
+                           + self.tr("AES17, channel: {c}").format(c=channel_label(self, st)))
 
     def fill_menu(self, menu: QMenu):
         sub = menu.addMenu(self.tr("Block length"))
@@ -868,6 +969,8 @@ class RmsRow(TrackRow):
             a = QAction(f"{b * 1000:g} ms", sub, checkable=True, checked=abs(b - self.state.rms_block_s) < 1e-12)
             a.triggered.connect(lambda _=False, b=b: self.state.set_rms_block(b))
             sub.addAction(a)
+        menu.addAction(self.tr("Level axis: default range"), lambda: self.plot.setYRange(
+            *(np.array(self.RANGE_DBFS) + self.state.level_offset), padding=0))
 
 
 # ---------------------------------------------------------------------------------------------- overview

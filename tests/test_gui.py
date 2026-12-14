@@ -344,3 +344,43 @@ def test_ctrl_shift_wheel_zooms_amplitude(win, key):
     for _ in range(200):
         wheel(plot.viewport(), -3, both)
     assert plot.getPlotItem().vb.viewRange()[1][1] <= 1.12 + 1e-9
+
+
+def test_rms_calibration_and_reference(win):
+    st = win.state
+    row = win.rows["rms"]
+    win.channel_actions["left"].trigger()                    # left channel: sine with peak 0.5 = -6.02 dBFS
+    _, lv = row.curve.getData()
+    assert np.allclose(lv, -6.02, atol=0.02)
+    # reference line in dBFS
+    row.chk_ref.setChecked(True)
+    row.spin_ref.setValue(-18.0)
+    assert row.ref_line.isVisible() and row.ref_line.value() == pytest.approx(-18.0)
+    # calibration from a region: the sine is a "calibrator" with 94 dB SPL
+    st.set_region((FS, 2 * FS))
+    assert "-6,0" in row.lbl_region.text().replace("−", "-") or "-6.0" in row.lbl_region.text()
+    row.chk_cal.setChecked(True)
+    row.spin_cal_level.setValue(94.0)
+    row.btn_cal_region.click()
+    assert st.cal_dbfs == pytest.approx(-6.02, abs=0.01)
+    _, lv = row.curve.getData()
+    assert np.allclose(lv, 94.0, atol=0.02)
+    assert "dB SPL" in row.plot.getAxis("left").labelText
+    # the reference keeps its physical level: -18 dBFS = 94 - 6.02 + ... dB SPL
+    assert row.ref_line.value() == pytest.approx(-18.0 + 94.0 + 6.02, abs=0.01)
+    assert row.spin_ref.suffix().strip() == "dB SPL"
+    # the y range moved along with the offset
+    lo, hi = row.plot.getPlotItem().vb.viewRange()[1]
+    assert lo == pytest.approx(-80 + 100.02, abs=0.05) and hi == pytest.approx(3 + 100.02, abs=0.05)
+    row.chk_cal.setChecked(False)
+    _, lv = row.curve.getData()
+    assert np.allclose(lv, -6.02, atol=0.02) and row.ref_line.value() == pytest.approx(-18.0)
+
+
+def test_calibration_is_saved(win):
+    from audioanalyzer.gui.state import ViewState
+    win.state.set_calibration(True, dbfs=-20.0, level=94.0)
+    win.state.set_reference(True, 65.0)
+    other = ViewState()
+    assert other.cal_on and other.cal_dbfs == -20.0 and other.cal_level == 94.0
+    assert other.ref_on and other.ref_dbfs == pytest.approx(65.0 - 114.0)

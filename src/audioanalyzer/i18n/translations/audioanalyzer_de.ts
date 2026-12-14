@@ -337,12 +337,12 @@
 <context>
     <name>Overview</name>
     <message>
-        <location filename="../../gui/tracks.py" line="937"/>
+        <location filename="../../gui/tracks.py" line="1040"/>
         <source>view</source>
         <translation>Ansicht</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="938"/>
+        <location filename="../../gui/tracks.py" line="1041"/>
         <source>block / region</source>
         <translation>Block / Bereich</translation>
     </message>
@@ -350,25 +350,70 @@
 <context>
     <name>RmsRow</name>
     <message>
-        <location filename="../../gui/tracks.py" line="841"/>
-        <location filename="../../gui/tracks.py" line="850"/>
+        <location filename="../../gui/tracks.py" line="923"/>
+        <source>reference {v} {u}</source>
+        <translation>Referenz {v} {u}</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="925"/>
         <source>RMS</source>
         <translation>RMS</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="844"/>
-        <location filename="../../gui/tracks.py" line="851"/>
-        <location filename="../../gui/tracks.py" line="861"/>
+        <location filename="../../gui/tracks.py" line="935"/>
+        <source>region: {v} dBFS</source>
+        <translation>Bereich: {v} dBFS</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="942"/>
+        <source>Reference</source>
+        <translation>Referenz</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="943"/>
+        <source>Show a reference line, e.g. a target level</source>
+        <translation>Referenzlinie zeigen, z. B. einen Zielpegel</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="944"/>
+        <source>Calibration</source>
+        <translation>Kalibrierung</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="945"/>
+        <source>Show levels in dB SPL: the entered dBFS value (RMS, AES17) corresponds to the entered sound pressure level</source>
+        <translation>Pegel in dB SPL zeigen: Der eingegebene dBFS-Wert (RMS, AES17) entspricht dem eingegebenen Schalldruckpegel</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="947"/>
+        <source>from region</source>
+        <translation>aus Bereich</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="948"/>
+        <source>Use the RMS of the region (e.g. a recorded calibrator tone) as the dBFS value</source>
+        <translation>RMS des Bereichs (z. B. eines aufgenommenen Kalibratortons) als dBFS-Wert übernehmen</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="964"/>
+        <source>AES17, channel: {c}</source>
+        <translation>AES17, Kanal: {c}</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="972"/>
+        <source>Level axis: default range</source>
+        <translation>Pegelachse: Standardbereich</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="852"/>
+        <location filename="../../gui/tracks.py" line="957"/>
+        <location filename="../../gui/tracks.py" line="963"/>
         <source>RMS level</source>
         <translation>RMS-Pegel</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="862"/>
-        <source>block {b} ms, AES17 (sine with full-scale peak = 0 dBFS), channel: {c}</source>
-        <translation>Block {b} ms, AES17 (Sinus mit Spitzenwert = Vollaussteuerung: 0 dBFS), Kanal: {c}</translation>
-    </message>
-    <message>
-        <location filename="../../gui/tracks.py" line="866"/>
+        <location filename="../../gui/tracks.py" line="950"/>
+        <location filename="../../gui/tracks.py" line="967"/>
         <source>Block length</source>
         <translation>Blocklänge</translation>
     </message>

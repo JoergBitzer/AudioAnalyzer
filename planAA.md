@@ -65,6 +65,7 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 - Der **Cursor** (orange gestrichelt, in Übersicht und allen Spuren) ist der Startpunkt der Wiedergabe. Umschalt + Klick (in einer Spur oder der Übersicht) setzt ihn. Tasten: 1 = Anfang der Datei, 2 = Anfang des Bereichs (gelb), 3 = Anfang der Ansicht, 4 = Anfang des gewählten Blocks.
 - Die **Spektrogramm-Spur** hat ihre Bedienelemente in der Kopfzeile: Blocklänge $N$, Fenster, Überlappung; Frequenzachse linear oder logarithmisch; Frequenzbereich (Felder in Hz, Mausrad über der Frequenzachse oder dem Blockspektrum zoomt, Umschalt + Mausrad verschiebt, ↺ = ganzer Bereich); Farbbereich in dB. Rechts daneben steht die **Farbskala** auf einer festen dB-Achse mit zwei Griffen für den untersten und den obersten Farbwert (Ziehen in der Mitte verschiebt beide). Das **Blockspektrum** folgt dem Farbbereich (Pegelachse) und der Frequenzachse (linear/log, Zoom). Zwei kleine Schalter in der Kopfzeile blenden die Spur „Gewählter Block“ und das Blockspektrum ein und aus.
 - **Reihenfolge der Spuren:** Spektrogramm, gewählter Block (gehört zum Spektrogramm), Wellenform, RMS-Verlauf.
+- Der **RMS-Verlauf** (AES17) hat in der Kopfzeile: Blocklänge; **Referenz** (gestrichelte Linie, z. B. ein Zielpegel); **Kalibrierung**: „x dBFS ≙ y dB SPL“, dann zeigen Achse, Kurve und Referenz dB SPL. „aus Bereich“ übernimmt den RMS-Wert des gelben Bereichs als dBFS-Wert (z. B. eine Aufnahme eines Kalibrators mit 94 dB SPL). Der RMS-Wert des Bereichs steht in der Kopfzeile. Kalibrierung und Referenz werden gespeichert, weil sie zum Messaufbau gehören.
 - Im **Spurenbereich** teilen alle Spuren die Zeitachse des Ausschnitts. Das Blockspektrum steht rechts neben dem Spektrogramm, mit derselben Frequenzachse, um 90° gedreht. Die Spur „Gewählter Block“ hat eine eigene, kurze Zeitachse.
 - Die **Abspielmarke** läuft in Übersicht und allen Spuren mit; ein gewählter Bereich ist überall hell hinterlegt.
 
@@ -205,7 +206,7 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 | F4 | Spur Spektrogramm (Blocklänge $N$, Fenster, Überlappung; dB, `plasma`) mit Farbskala (zwei Griffe für den dB-Bereich) und Blockspektrum rechts (dBFS); Frequenzachse linear oder logarithmisch und zoombar, Blockspektrum folgt | 1-kHz-Sinus mit −6 dBFS: Linie bei 1 kHz, −6 dB in der Skalierung „Spektrum“; Werte gleich `scipy.signal.stft` |
 | F5 | Spur Wellenform (Ausschnitt) mit Markierung des gewählten Blocks | Sinus mit −6 dBFS hat den Spitzenwert 0,5 |
 | F6 | Spur Gewählter Block (Zeitsignal, optional mit Fenster) | Blockgrenzen gleich denen des Spektrogramms |
-| F7 | Spur RMS-Verlauf in dBFS (Blocklänge einstellbar; Konvention nach AES17 angegeben) | Sinus mit −6 dBFS: −6,0 dBFS nach AES17 bzw. −9,0 dB bezogen auf den Spitzenwert |
+| F7 | Spur RMS-Verlauf in dBFS (Blocklänge einstellbar; Konvention nach AES17 angegeben); Referenzlinie; Kalibrierung auf dB SPL, auch aus einem Bereich | Sinus mit −6 dBFS: −6,0 dBFS nach AES17 bzw. −9,0 dB bezogen auf den Spitzenwert |
 | F8 | Zoom und Scrollen nach Abschnitt 3, flüssig | 10 min Stereo mit 48 kHz |
 | F9 | Drag & Drop; Aufruf `audioanalyzer datei` | – |
 | F10 | „Öffnen mit …“ auf allen drei Plattformen | Rechtsklick auf eine MP3-Datei in Thunar, Explorer und Finder |
