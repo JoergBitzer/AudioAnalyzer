@@ -99,3 +99,13 @@ def test_spectrogram_blocks_subset_matches_full():
     idx = np.array([0, 3, 7, 10_000])           # the last one does not exist and is dropped
     _, t, lv = spectrogram_blocks(x, FS, p, idx)
     assert np.allclose(t, t_all[[0, 3, 7]]) and np.allclose(lv, l_all[[0, 3, 7]])
+
+
+def test_log_frequency_grid_keeps_values_at_bins():
+    from audioanalyzer.dsp.spectrogram import to_log_frequency
+    f = np.arange(0, 513) * 46.875                     # fs = 48 kHz, N = 1024
+    level = np.tile(np.linspace(-100, 0, 513), (3, 1))   # level rises linearly with the bin index
+    grid, lv = to_log_frequency(level, f, 20.0, 400)
+    assert grid[0] == pytest.approx(46.875) and grid[-1] == pytest.approx(f[-1])
+    assert np.allclose(np.diff(np.log(grid)), np.log(grid[1] / grid[0]))   # equal steps on a log axis
+    assert np.allclose(lv[0], np.interp(grid, f, level[0]))

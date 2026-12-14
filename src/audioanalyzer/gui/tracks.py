@@ -12,15 +12,16 @@ import pyqtgraph as pg
 from PySide6.QtCore import (QT_TRANSLATE_NOOP, QCoreApplication, QEvent, QObject, QPointF, QRectF, QRunnable, Qt,
                             QThreadPool, Signal)
 from PySide6.QtGui import QAction, QActionGroup
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QMenu, QScrollArea, QSizePolicy,
+                               QToolButton, QVBoxLayout, QWidget)
 
 from ..dsp import StftParams, block_samples, block_spectrum, rms_track
-from ..dsp.spectrogram import n_blocks_total, spectrogram_blocks, window
+from ..dsp.spectrogram import n_blocks_total, spectrogram_blocks, to_log_frequency, window
 from .state import ViewState
 
 pg.setConfigOptions(imageAxisOrder="row-major", antialias=False)
 
-SIDE_WIDTH = 230
+SIDE_WIDTH = 300
 LEVEL_RANGE = (-120.0, 0.0)
 CHANNEL_COLOURS = ("#1f77b4", "#d62728")
 BLOCK_BRUSH = (44, 160, 44, 45)
@@ -124,9 +125,11 @@ class TimeInteraction(QObject):
 
     DRAG_PIXELS = 4
 
-    def __init__(self, plot: TimePlot, scroll: QScrollArea | None):
+    def __init__(self, plot: TimePlot, scroll: QScrollArea | None, axis_wheel=None):
+        """``axis_wheel(steps, modifiers, y_view)`` handles the wheel over the left axis (e.g. frequency zoom)."""
         super().__init__(plot)
         self.plot, self.scroll, self.state = plot, scroll, plot.state
+        self.axis_wheel = axis_wheel
         self._press = None
         self._dragging = False
         plot.viewport().installEventFilter(self)
@@ -139,7 +142,10 @@ class TimeInteraction(QObject):
             d = ev.angleDelta()
             steps = (d.y() or d.x()) / 120.0
             mods = ev.modifiers()
-            if mods & Qt.KeyboardModifier.ControlModifier:
+            if self.axis_wheel is not None and ev.position().x() < self.plot.getAxis("left").width():
+                y = self.plot.getPlotItem().vb.mapSceneToView(self.plot.mapToScene(ev.position().toPoint())).y()
+                self.axis_wheel(steps, mods, y)
+            elif mods & Qt.KeyboardModifier.ControlModifier:
                 self.state.zoom(0.8 ** steps, self.plot.time_at(ev.position()))
             elif mods & Qt.KeyboardModifier.ShiftModifier:
                 self.state.pan(-0.1 * steps)
@@ -148,7 +154,8 @@ class TimeInteraction(QObject):
                 bar.setValue(bar.value() - int(steps * bar.singleStep() * 3))
             return True
         if t == QEvent.Type.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton:
-            self._press = (ev.position(), self.plot.time_at(ev.position()))
+            self._press = (ev.position(), self.plot.time_at(ev.position()),
+                           bool(ev.modifiers() & Qt.KeyboardModifier.ShiftModifier))
             self._dragging = False
             return True
         if t == QEvent.Type.MouseMove and self._press is not None:
@@ -160,7 +167,10 @@ class TimeInteraction(QObject):
             return True
         if t == QEvent.Type.MouseButtonRelease and self._press is not None:
             if not self._dragging:
-                self.state.set_block_at(self._press[1])
+                if self._press[2]:                          # Shift + click: cursor
+                    self.state.set_cursor(int(round(self._press[1] * self.state.fs)))
+                else:
+                    self.state.set_block_at(self._press[1])
             self._press = None
             self._dragging = False
             return True
@@ -178,7 +188,11 @@ class TrackRow(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 2, 4, 2)
         lay.setSpacing(0)
-        lay.addWidget(self.title)
+        self.header = QHBoxLayout()
+        self.header.setSpacing(6)
+        self.header.addWidget(self.title)
+        self.header.addStretch(1)
+        lay.addLayout(self.header)
         row = QHBoxLayout()
         row.setSpacing(4)
         row.addWidget(main, 1)
@@ -224,60 +238,345 @@ class _SpecJob(QRunnable):
         self.signals.done.emit(generation, (f, t, level, blocks))
 
 
+class _SpecJobLog(_SpecJob):
+    """Like _SpecJob, plus resampling onto a logarithmic frequency grid."""
+
+    def __init__(self, generation, x, fs, params, blocks, signals, f_low):
+        super().__init__(generation, x, fs, params, blocks, signals)
+        self.f_low = f_low
+
+    def run(self):
+        generation, x, fs, params, blocks = self.args
+        f, t, level = spectrogram_blocks(x, fs, params, blocks)
+        if len(t):
+            f, level = to_log_frequency(level, f, self.f_low)
+        self.signals.done.emit(generation, (f, t, level, blocks))
+
+
+class ColourScale(pg.PlotWidget):
+    """Colour bar on a fixed dB axis with two handles (a horizontal region): the handles are the dB values of the
+    lowest and the highest colour. Dragging the middle moves both."""
+
+    levels_changed = Signal(float, float)
+    AXIS = (-160.0, 10.0)
+
+    def __init__(self, cmap, levels):
+        super().__init__(axisItems={"left": LocaleAxis("left")})
+        self.setBackground("w")
+        self.setMenuEnabled(False)
+        self.hideButtons()
+        self.getPlotItem().vb.setMouseEnabled(False, False)
+        self.hideAxis("bottom")
+        ax = self.getAxis("left")
+        ax.setPen("k")
+        ax.setTextPen("k")
+        ax.setWidth(48)
+        self.setXRange(0, 1, padding=0)
+        self.setYRange(*self.AXIS, padding=0)
+        grid = np.linspace(*self.AXIS, 512)[:, None]       # rows = dB values; shown with the same colour map
+        self.bar = pg.ImageItem(grid)
+        self.bar.setColorMap(cmap)
+        self.bar.setRect(QRectF(0.25, self.AXIS[0], 0.5, self.AXIS[1] - self.AXIS[0]))
+        self.addItem(self.bar)
+        self.region = pg.LinearRegionItem(values=levels, orientation="horizontal", bounds=self.AXIS,
+                                          brush=(0, 0, 0, 0), pen=pg.mkPen((0, 0, 0), width=3),
+                                          hoverPen=pg.mkPen((31, 119, 180), width=4))
+        self.region.setZValue(10)
+        self.addItem(self.region)
+        self._apply(levels)
+        self.region.sigRegionChanged.connect(self._on_drag)
+
+    def _apply(self, levels):
+        self.bar.setLevels(levels)
+
+    def _on_drag(self):
+        lo, hi = self.region.getRegion()
+        self._apply((lo, hi))
+        self.levels_changed.emit(float(lo), float(hi))
+
+    def levels(self) -> tuple[float, float]:
+        lo, hi = self.region.getRegion()
+        return float(lo), float(hi)
+
+    def setLevels(self, levels):
+        self.region.blockSignals(True)
+        self.region.setRegion(levels)
+        self.region.blockSignals(False)
+        self._apply(levels)
+
+
+LOG_TICKS = (10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000)
+
+
+def _freq_label(f: float) -> str:
+    return f"{f / 1000:g}k" if f >= 1000 else f"{f:g}"
+
+
+def _small_spin(lo, hi, decimals, suffix, step) -> QDoubleSpinBox:
+    s = QDoubleSpinBox()
+    s.setRange(lo, hi)
+    s.setDecimals(decimals)
+    s.setSuffix(suffix)
+    s.setSingleStep(step)
+    s.setKeyboardTracking(False)
+    s.setMaximumWidth(105)
+    return s
+
+
 class SpectrogramRow(TrackRow):
+    """Spectrogram, colour bar with two handles (dB range) and the block spectrum, which follows the dB range
+    and the frequency axis (linear or logarithmic, zoomable)."""
+
     BLOCK_LENGTHS = (256, 512, 1024, 2048, 4096, 8192, 16384)
     WINDOWS = (("hann", QT_TRANSLATE_NOOP("SpectrogramRow", "Hann")),
                ("hamming", QT_TRANSLATE_NOOP("SpectrogramRow", "Hamming")),
                ("blackmanharris", QT_TRANSLATE_NOOP("SpectrogramRow", "Blackman-Harris")),
                ("boxcar", QT_TRANSLATE_NOOP("SpectrogramRow", "Rectangular")))
     OVERLAPS = (0.5, 0.75, 0.875)
+    F_LOW_LOG = 10.0            # lowest frequency on the logarithmic axis
 
     def __init__(self, state: ViewState, scroll):
         self.state = state
+        self.log_freq = False
+        self.f_range = (0.0, 24000.0)
         self.plot = TimePlot(state)
-        self.plot.setLabel("left", self.tr("Frequency"), units="Hz")
         self.image = pg.ImageItem()
-        self.image.setColorMap(pg.colormap.get("plasma"))
+        cmap = pg.colormap.get("plasma")
+        self.image.setColorMap(cmap)
         self.image.setLevels(LEVEL_RANGE)
         self.plot.addItem(self.image)
+        # side: colour bar (two handles = dB range) and block spectrum
+        side = QWidget()
+        sl = QHBoxLayout(side)
+        sl.setContentsMargins(0, 0, 0, 0)
+        sl.setSpacing(0)
+        self.colorbar = ColourScale(cmap, LEVEL_RANGE)
+        self.colorbar.setFixedWidth(84)
+        sl.addWidget(self.colorbar)
         self.side_plot = _plain_plot()
-        self.side_plot.setLabel("bottom", self.tr("Level"), units="dBFS")
         self.side_plot.getAxis("left").setWidth(0)
         self.side_plot.getAxis("left").setStyle(showValues=False)
-        self.side_plot.setYLink(self.plot)
         self.side_plot.setXRange(*LEVEL_RANGE, padding=0)
         self.curve = self.side_plot.plot(pen=pg.mkPen("#1f77b4", width=1))
-        self.log_freq = False
-        super().__init__(self.tr("Spectrogram and block spectrum"), self.plot, self.side_plot, 300)
-        TimeInteraction(self.plot, scroll)
+        sl.addWidget(self.side_plot, 1)
+        # same axis height below both plots, so that the frequencies line up on screen; the side plot copies the
+        # frequency range of the spectrogram (a pyqtgraph link would align by pixels and change the range)
+        for pl in (self.plot, self.side_plot):
+            pl.getAxis("bottom").setHeight(42)
+        self.plot.getPlotItem().vb.sigYRangeChanged.connect(
+            lambda _vb, r: self.side_plot.setYRange(*r, padding=0))
+        super().__init__(self.tr("Spectrogram and block spectrum"), self.plot, side, 330)
+        self._build_controls()
+        TimeInteraction(self.plot, scroll, axis_wheel=self._freq_wheel)
+        self.side_plot.viewport().installEventFilter(self)
         self._signals = _SpecSignals()
         self._signals.done.connect(self._on_done)
         self._generation = 0
+        self.colorbar.levels_changed.connect(lambda lo, hi: self._on_levels())
         state.audio_changed.connect(self._on_audio)
         state.view_changed.connect(lambda s, e: self.refresh())
         state.params_changed.connect(self._on_params)
         state.block_changed.connect(self._on_block)
+        self.retranslate()
 
-    def _on_audio(self):
-        self.plot.setYRange(0, self.state.fs / 2, padding=0)
-        self._update_title()
+    # ------------------------------------------------------------------ controls in the header
+    def _build_controls(self):
+        h = self.header
+        self.cmb_n = QComboBox()
+        for n in self.BLOCK_LENGTHS:
+            self.cmb_n.addItem(f"N = {n}", n)
+        self.cmb_win = QComboBox()
+        for key, _ in self.WINDOWS:
+            self.cmb_win.addItem("", key)
+        self.cmb_ov = QComboBox()
+        for ov in self.OVERLAPS:
+            self.cmb_ov.addItem(f"{ov * 100:g} %", ov)
+        self.cmb_axis = QComboBox()
+        self.cmb_axis.addItems(["", ""])
+        self.spin_f_lo = _small_spin(0, 96000, 0, " Hz", 100)
+        self.spin_f_hi = _small_spin(1, 96000, 0, " Hz", 1000)
+        self.btn_f_reset = QToolButton()
+        self.spin_db_lo = _small_spin(*ColourScale.AXIS, 0, " dB", 5)
+        self.spin_db_hi = _small_spin(*ColourScale.AXIS, 0, " dB", 5)
+        self.btn_db_reset = QToolButton()
+        self.lbl_f = QLabel()
+        self.lbl_db = QLabel()
+        for w in (self.cmb_n, self.cmb_win, self.cmb_ov, QLabel("  "), self.cmb_axis, self.lbl_f, self.spin_f_lo,
+                  QLabel("–"), self.spin_f_hi, self.btn_f_reset, QLabel("  "), self.lbl_db, self.spin_db_lo,
+                  QLabel("–"), self.spin_db_hi, self.btn_db_reset):
+            h.addWidget(w)
+        self._sync_stft_controls()
+        self.cmb_n.activated.connect(lambda _i: self._set_stft())
+        self.cmb_win.activated.connect(lambda _i: self._set_stft())
+        self.cmb_ov.activated.connect(lambda _i: self._set_stft())
+        self.cmb_axis.activated.connect(lambda i: self.set_log_frequency(i == 1))
+        self.spin_f_lo.valueChanged.connect(lambda v: self.set_frequency_range(v, self.f_range[1]))
+        self.spin_f_hi.valueChanged.connect(lambda v: self.set_frequency_range(self.f_range[0], v))
+        self.btn_f_reset.clicked.connect(self.reset_frequency_range)
+        self.spin_db_lo.valueChanged.connect(lambda v: self.set_levels(v, self.colorbar.levels()[1]))
+        self.spin_db_hi.valueChanged.connect(lambda v: self.set_levels(self.colorbar.levels()[0], v))
+        self.btn_db_reset.clicked.connect(lambda: self.set_levels(*LEVEL_RANGE))
+        self._sync_level_controls()
+
+    def _set_stft(self):
+        self.state.set_stft(StftParams(self.cmb_n.currentData(), self.cmb_win.currentData(), self.cmb_ov.currentData()))
+
+    def _sync_stft_controls(self):
+        p = self.state.stft
+        for cmb, value in ((self.cmb_n, p.block_len), (self.cmb_win, p.window), (self.cmb_ov, p.overlap)):
+            cmb.blockSignals(True)
+            cmb.setCurrentIndex(max(0, cmb.findData(value)))
+            cmb.blockSignals(False)
+
+    def _sync_level_controls(self):
+        lo, hi = self.colorbar.levels()
+        for s, v in ((self.spin_db_lo, lo), (self.spin_db_hi, hi)):
+            s.blockSignals(True)
+            s.setValue(v)
+            s.blockSignals(False)
+
+    def _sync_freq_controls(self):
+        for s, v in ((self.spin_f_lo, self.f_range[0]), (self.spin_f_hi, self.f_range[1])):
+            s.blockSignals(True)
+            s.setValue(v)
+            s.blockSignals(False)
+        self.cmb_axis.setCurrentIndex(1 if self.log_freq else 0)
+
+    def _set_freq_label(self):
+        if self.log_freq:      # fixed ticks in Hz (100, 1k, ...): no SI prefix in the label
+            self.plot.setLabel("left", self.tr("Frequency") + " (Hz)", units=None)
+        else:
+            self.plot.setLabel("left", self.tr("Frequency"), units="Hz")
 
     def retranslate(self):
-        self.plot.setLabel("left", self.tr("Frequency"), units="Hz")
-        self.side_plot.setLabel("bottom", self.tr("Level"), units="dBFS")
+        self._set_freq_label()
+        self.side_plot.setLabel("bottom", self.tr("Block spectrum"), units="dBFS")
+        self.colorbar.setLabel("left", self.tr("dBFS"))
+        for i, (_, name) in enumerate(self.WINDOWS):
+            self.cmb_win.setItemText(i, self.tr(name))
+        self.cmb_n.setToolTip(self.tr("Block length N"))
+        self.cmb_win.setToolTip(self.tr("Window"))
+        self.cmb_ov.setToolTip(self.tr("Overlap"))
+        self.cmb_axis.setItemText(0, self.tr("linear"))
+        self.cmb_axis.setItemText(1, self.tr("logarithmic"))
+        self.cmb_axis.setToolTip(self.tr("Frequency axis"))
+        self.lbl_f.setText(self.tr("f:"))
+        self.lbl_db.setText(self.tr("Colours:"))
+        self.btn_f_reset.setText("↺")
+        self.btn_f_reset.setToolTip(self.tr("Whole frequency range"))
+        self.btn_db_reset.setText("↺")
+        self.btn_db_reset.setToolTip(self.tr("Colour range −120 … 0 dBFS"))
+        tip = self.tr("Wheel over the frequency axis or the block spectrum: zoom frequency; Shift + wheel: move")
+        self.spin_f_lo.setToolTip(tip)
+        self.spin_f_hi.setToolTip(tip)
+        dtip = self.tr("Drag the two handles of the colour bar, or type the values")
+        self.spin_db_lo.setToolTip(dtip)
+        self.spin_db_hi.setToolTip(dtip)
+        self._update_title()
+
+    def _update_title(self):
+        self.title.setText("<b>" + self.tr("Spectrogram and block spectrum") + "</b> &nbsp; "
+                           + self.tr("channel: {c}").format(c=channel_label(self, self.state)))
+
+    # ------------------------------------------------------------------ dB range (colour bar)
+    def set_levels(self, lo: float, hi: float):
+        lo, hi = float(lo), float(hi)
+        if hi - lo < 1.0:
+            return
+        self.colorbar.setLevels((lo, hi))
+        self._on_levels()
+
+    def _on_levels(self, *_):
+        lo, hi = self.colorbar.levels()
+        self.image.setLevels((lo, hi))
+        self.side_plot.setXRange(lo, hi, padding=0)     # the block spectrum follows the colour range
+        self._sync_level_controls()
+
+    # ------------------------------------------------------------------ frequency axis
+    def _nyquist(self) -> float:
+        return self.state.fs / 2
+
+    def _f_min(self) -> float:
+        return self.F_LOW_LOG if self.log_freq else 0.0
+
+    def set_log_frequency(self, on: bool):
+        if on == self.log_freq:
+            return
+        self.log_freq = on
+        self.plot.setLogMode(y=on)
+        self.side_plot.setLogMode(y=on)
+        self.plot.setXRange(*self.state.view, padding=0)    # setLogMode may re-enable auto range
+        self.side_plot.setXRange(*self.colorbar.levels(), padding=0)
+        ticks = [[(np.log10(f), _freq_label(f)) for f in LOG_TICKS]] if on else None
+        for pl in (self.plot, self.side_plot):
+            pl.getAxis("left").setTicks(ticks)
+        self.plot.getAxis("left").enableAutoSIPrefix(not on)
+        self._set_freq_label()
+        lo, hi = self.f_range
+        self.set_frequency_range(max(lo, self.F_LOW_LOG) if on else lo, hi)
+        self.refresh()
+        self._on_block(self.state.block)
+
+    def set_frequency_range(self, lo: float, hi: float):
+        f_min, f_max = self._f_min(), self._nyquist()
+        lo, hi = max(f_min, float(lo)), min(f_max, float(hi))
+        if hi <= lo * (1.02 if self.log_freq else 1.0) + 1.0:
+            return
+        self.f_range = (lo, hi)
+        if self.log_freq:
+            self.plot.setYRange(np.log10(lo), np.log10(hi), padding=0)
+        else:
+            self.plot.setYRange(lo, hi, padding=0)
+        self._sync_freq_controls()
+
+    def reset_frequency_range(self):
+        self.set_frequency_range(self._f_min(), self._nyquist())
+
+    def zoom_frequency(self, factor: float, center_hz: float):
+        lo, hi = self.f_range
+        if self.log_freq:
+            c, a, b = np.log10([center_hz, lo, hi])
+            self.set_frequency_range(10 ** (c - (c - a) * factor), 10 ** (c + (b - c) * factor))
+        else:
+            self.set_frequency_range(center_hz - (center_hz - lo) * factor, center_hz + (hi - center_hz) * factor)
+
+    def pan_frequency(self, fraction: float):
+        lo, hi = self.f_range
+        if self.log_freq:
+            a, b = np.log10([lo, hi])
+            d = (b - a) * fraction
+            if 10 ** (a + d) >= self._f_min() and 10 ** (b + d) <= self._nyquist():
+                self.set_frequency_range(10 ** (a + d), 10 ** (b + d))
+        else:
+            d = (hi - lo) * fraction
+            if lo + d >= 0 and hi + d <= self._nyquist():
+                self.set_frequency_range(lo + d, hi + d)
+
+    def _freq_wheel(self, steps, mods, y_view):
+        if mods & Qt.KeyboardModifier.ShiftModifier:
+            self.pan_frequency(0.1 * steps)
+        else:
+            self.zoom_frequency(0.8 ** steps, 10 ** y_view if self.log_freq else y_view)
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.Type.Wheel and self.state.audio is not None:   # wheel over the block spectrum
+            d = ev.angleDelta()
+            y = self.side_plot.getPlotItem().vb.mapSceneToView(self.side_plot.mapToScene(ev.position().toPoint())).y()
+            self._freq_wheel((d.y() or d.x()) / 120.0, ev.modifiers(), y)
+            return True
+        return False
+
+    # ------------------------------------------------------------------ data
+    def _on_audio(self):
+        self.spin_f_lo.setMaximum(self._nyquist())
+        self.spin_f_hi.setMaximum(self._nyquist())
+        self.reset_frequency_range()
         self._update_title()
 
     def _on_params(self):
+        self._sync_stft_controls()
         self._update_title()
         self.refresh()
-
-    def _update_title(self):
-        p = self.state.stft
-        name = dict(self.WINDOWS)[p.window]
-        self.title.setText("<b>" + self.tr("Spectrogram and block spectrum") + "</b> &nbsp; "
-                           + self.tr("N = {n}, {window}, overlap {ov} %").format(
-                               n=p.block_len, window=self.tr(name), ov=int(round(p.overlap * 100)))
-                           + " &nbsp; " + self.tr("channel: {c}").format(c=channel_label(self, self.state)))
 
     def refresh(self):
         st = self.state
@@ -294,7 +593,11 @@ class SpectrogramRow(TrackRow):
         step = max(1, int(np.ceil((last - first + 1) / MAX_COLUMNS)))
         blocks = np.arange(first, last + 1, step)
         self._generation += 1
-        QThreadPool.globalInstance().start(_SpecJob(self._generation, st.mono, st.fs, p, blocks, self._signals))
+        if self.log_freq:
+            job = _SpecJobLog(self._generation, st.mono, st.fs, p, blocks, self._signals, self.F_LOW_LOG)
+        else:
+            job = _SpecJob(self._generation, st.mono, st.fs, p, blocks, self._signals)
+        QThreadPool.globalInstance().start(job)
 
     def _on_done(self, generation, result):
         if generation != self._generation:
@@ -305,36 +608,30 @@ class SpectrogramRow(TrackRow):
             return
         p = self.state.stft
         dt = (blocks[1] - blocks[0]) * p.hop / self.state.fs if len(blocks) > 1 else p.hop / self.state.fs
-        df = f[1] - f[0]
-        self.image.setImage(level.T, autoLevels=False, levels=LEVEL_RANGE)
-        self.image.setRect(QRectF(t[0] - dt / 2, -df / 2, dt * len(t), df * len(f)))
+        self.image.setImage(level.T, autoLevels=False, levels=self.colorbar.levels())
+        if self.log_freq:                       # rows are equally spaced in log10(f)
+            lf = np.log10(f)
+            d = lf[1] - lf[0]
+            self.image.setRect(QRectF(t[0] - dt / 2, lf[0] - d / 2, dt * len(t), d * len(f)))
+        else:
+            df = f[1] - f[0]
+            self.image.setRect(QRectF(t[0] - dt / 2, -df / 2, dt * len(t), df * len(f)))
 
     def _on_block(self, index: int):
         st = self.state
         if st.audio is None:
             return
         f, level = block_spectrum(st.mono, st.fs, st.stft, index)
+        if self.log_freq:
+            f, level = f[1:], level[1:]          # no 0 Hz on a logarithmic axis
         self.curve.setData(level, f)
 
     def fill_menu(self, menu: QMenu):
-        st = self.state
-        sub = menu.addMenu(self.tr("Block length N"))
-        g = QActionGroup(sub)
-        for n in self.BLOCK_LENGTHS:
-            a = QAction(str(n), sub, checkable=True, checked=(n == st.stft.block_len))
-            a.triggered.connect(lambda _=False, n=n: st.set_stft(StftParams(n, st.stft.window, st.stft.overlap)))
-            g.addAction(a)
-            sub.addAction(a)
-        sub = menu.addMenu(self.tr("Window"))
-        for key, name in self.WINDOWS:
-            a = QAction(self.tr(name), sub, checkable=True, checked=(key == st.stft.window))
-            a.triggered.connect(lambda _=False, k=key: st.set_stft(StftParams(st.stft.block_len, k, st.stft.overlap)))
-            sub.addAction(a)
-        sub = menu.addMenu(self.tr("Overlap"))
-        for ov in self.OVERLAPS:
-            a = QAction(f"{ov * 100:g} %", sub, checkable=True, checked=abs(ov - st.stft.overlap) < 1e-9)
-            a.triggered.connect(lambda _=False, o=ov: st.set_stft(StftParams(st.stft.block_len, st.stft.window, o)))
-            sub.addAction(a)
+        a = menu.addAction(self.tr("Logarithmic frequency axis"))
+        a.setCheckable(True)
+        a.setChecked(self.log_freq)
+        a.toggled.connect(self.set_log_frequency)
+        menu.addAction(self.tr("Whole frequency range"), self.reset_frequency_range)
 
 
 def channel_label(widget: QObject, state: ViewState) -> str:
@@ -632,6 +929,9 @@ class Overview(QWidget):
             return True
         if t == QEvent.Type.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton:
             p = self._map(ev.position())
+            if ev.modifiers() & Qt.KeyboardModifier.ShiftModifier:     # Shift + click: cursor (both halves)
+                st.set_cursor(int(round(p.x() * st.fs)))
+                return True
             if p.y() >= 0:                                   # upper half: the view
                 s, e = st.view
                 if s <= p.x() <= e:

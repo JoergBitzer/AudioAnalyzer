@@ -135,6 +135,10 @@ class ViewState(QObject):
     def cursor_to_file_start(self):
         self.set_cursor(0)
 
+    def cursor_to_region_start(self):
+        if self.region is not None:
+            self.set_cursor(self.region[0])
+
     def cursor_to_block_start(self):
         self.set_cursor(self.block * self.stft.hop)
 

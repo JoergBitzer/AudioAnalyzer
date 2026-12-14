@@ -62,7 +62,8 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 - Die **Übersicht** zeigt immer die ganze Datei und ist zweigeteilt:
     - **obere Hälfte** (Werte über null): die Ansicht. Das blaue Rechteck verschieben oder an den Kanten ziehen (Zoom); Klick daneben zentriert die Ansicht; Mausrad zoomt.
     - **untere Hälfte** (Werte unter null): Block und Bereich. Klick wählt den Block (die Ansicht folgt, falls nötig), Ziehen wählt den Bereich für die Schleife.
-- Der **Cursor** (orange gestrichelt, in Übersicht und allen Spuren) ist der Startpunkt der Wiedergabe. Tasten: 1 = Anfang der Datei, 2 = Anfang des gewählten Blocks, 3 = Anfang der Ansicht.
+- Der **Cursor** (orange gestrichelt, in Übersicht und allen Spuren) ist der Startpunkt der Wiedergabe. Umschalt + Klick (in einer Spur oder der Übersicht) setzt ihn. Tasten: 1 = Anfang der Datei, 2 = Anfang des Bereichs (gelb), 3 = Anfang der Ansicht, 4 = Anfang des gewählten Blocks.
+- Die **Spektrogramm-Spur** hat ihre Bedienelemente in der Kopfzeile: Blocklänge $N$, Fenster, Überlappung; Frequenzachse linear oder logarithmisch; Frequenzbereich (Felder in Hz, Mausrad über der Frequenzachse oder dem Blockspektrum zoomt, Umschalt + Mausrad verschiebt, ↺ = ganzer Bereich); Farbbereich in dB. Rechts daneben steht die **Farbskala** auf einer festen dB-Achse mit zwei Griffen für den untersten und den obersten Farbwert (Ziehen in der Mitte verschiebt beide). Das **Blockspektrum** folgt dem Farbbereich (Pegelachse) und der Frequenzachse (linear/log, Zoom).
 - Im **Spurenbereich** teilen alle Spuren die Zeitachse des Ausschnitts. Das Blockspektrum steht rechts neben dem Spektrogramm, mit derselben Frequenzachse, um 90° gedreht. Die Spur „Gewählter Block“ hat eine eigene, kurze Zeitachse.
 - Die **Abspielmarke** läuft in Übersicht und allen Spuren mit; ein gewählter Bereich ist überall hell hinterlegt.
 
@@ -72,7 +73,9 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 | Strg + Mausrad | Zoom in der Zeit um die Mausposition |
 | Umschalt + Mausrad, Ziehen in der oberen Hälfte der Übersicht | Ausschnitt zeitlich verschieben |
 | Klick/Ziehen in der unteren Hälfte der Übersicht | Block wählen / Bereich wählen |
-| 1, 2, 3 | Cursor an den Anfang der Datei / des Blocks / der Ansicht |
+| Umschalt + Klick | Cursor setzen |
+| 1, 2, 3, 4 | Cursor an den Anfang der Datei / des Bereichs / der Ansicht / des Blocks |
+| Mausrad über Frequenzachse oder Blockspektrum | Frequenz zoomen (Umschalt: verschieben) |
 | Klick in eine Spur | Block wählen; „Gewählter Block“, „Blockspektrum“ und Kennwerte folgen |
 | Ziehen in einer Spur | Bereich wählen (für Wiedergabe und Schleife) |
 | Esc | Wiedergabe stoppen, zurück zum Cursor; ohne Wiedergabe: Bereich aufheben |
@@ -196,7 +199,7 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 | F1 | Laden über `lade()`: WAV (16/24/32 bit, float), FLAC, OGG, MP3; Mono und Stereo | Testdateien aller Formate öffnen sich; Abtastrate, Länge, Format und Ladeweg werden angezeigt |
 | F2 | Übersicht der ganzen Datei mit verschiebbarem Ausschnitt | Ausschnitt und Spuren bleiben synchron |
 | F3 | Spurenbereich, senkrecht scrollbar; Spuren ein- und ausblendbar | – |
-| F4 | Spur Spektrogramm (Blocklänge $N$, Fenster, Überlappung; dB, `plasma`) mit Blockspektrum rechts (dBFS, Frequenzachse linear oder logarithmisch) | 1-kHz-Sinus mit −6 dBFS: Linie bei 1 kHz, −6 dB in der Skalierung „Spektrum“; Werte gleich `scipy.signal.stft` |
+| F4 | Spur Spektrogramm (Blocklänge $N$, Fenster, Überlappung; dB, `plasma`) mit Farbskala (zwei Griffe für den dB-Bereich) und Blockspektrum rechts (dBFS); Frequenzachse linear oder logarithmisch und zoombar, Blockspektrum folgt | 1-kHz-Sinus mit −6 dBFS: Linie bei 1 kHz, −6 dB in der Skalierung „Spektrum“; Werte gleich `scipy.signal.stft` |
 | F5 | Spur Wellenform (Ausschnitt) mit Markierung des gewählten Blocks | Sinus mit −6 dBFS hat den Spitzenwert 0,5 |
 | F6 | Spur Gewählter Block (Zeitsignal, optional mit Fenster) | Blockgrenzen gleich denen des Spektrogramms |
 | F7 | Spur RMS-Verlauf in dBFS (Blocklänge einstellbar; Konvention nach AES17 angegeben) | Sinus mit −6 dBFS: −6,0 dBFS nach AES17 bzw. −9,0 dB bezogen auf den Spitzenwert |
@@ -204,7 +207,7 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 | F9 | Drag & Drop; Aufruf `audioanalyzer datei` | – |
 | F10 | „Öffnen mit …“ auf allen drei Plattformen | Rechtsklick auf eine MP3-Datei in Thunar, Explorer und Finder |
 | F11 | Export der Ansicht als PNG | – |
-| F12 | Wiedergabe: Abspielen, Pause, Stopp; Start am Cursor (Tasten 1–3); mitlaufende Abspielmarke | Impulsfolge mit 1 Hz: Klick und Durchgang der Marke stimmen auf etwa 30 ms überein |
+| F12 | Wiedergabe: Abspielen, Pause, Stopp; Start am Cursor (Umschalt + Klick, Tasten 1–4); mitlaufende Abspielmarke | Impulsfolge mit 1 Hz: Klick und Durchgang der Marke stimmen auf etwa 30 ms überein |
 | F13 | Schleife über einen Bereich, lückenlos; Übergang hart oder 5 ms Überblendung; Taste B | Null-Gerät: Ausgabe gleich `np.tile(bereich, ...)`, Abtastwert für Abtastwert; 1-kHz-Sinus über 10 Perioden ohne, über 10,5 Perioden mit Sprung |
 | F14 | Kanalwahl Stereo/L/R/Mono/Seite; Lautstärke −40…0 dB, Voreinstellung −12 dB | Datei mit $L = R$: Seite exakt null; bei 0 dB Ausgabe gleich Datei |
 | F15 | Wiedergabe beliebiger Abtastraten, bei Bedarf mit Umrechnung | 1-kHz-Sinus in einer 8-kHz-Datei: im Null-Gerät bei 48 kHz Linie bei 1 kHz, Spiegel bei 7 kHz unter −60 dB (Prüfrechnung: −72 dB) |

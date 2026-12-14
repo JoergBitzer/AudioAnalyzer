@@ -121,3 +121,17 @@ def spectrogram_blocks(x: np.ndarray, fs: float, params: StftParams, blocks: np.
     frames = np.lib.stride_tricks.sliding_window_view(x, n)[starts]
     spec = np.fft.rfft(frames * w, axis=-1) / np.sum(w)
     return f, (starts + n / 2) / fs, _to_dbfs(spec, n)
+
+
+def to_log_frequency(level: np.ndarray, f: np.ndarray, f_low: float, n_rows: int = 768):
+    """Resample spectra (blocks, frequencies) onto a logarithmic frequency grid for display.
+
+    Linear interpolation between neighbouring bins; the grid runs from ``f_low`` to the last bin.
+    Returns (grid in Hz, level with shape (blocks, n_rows)).
+    """
+    df = f[1] - f[0]
+    grid = np.geomspace(max(f_low, df), f[-1], n_rows)
+    pos = grid / df
+    i0 = np.clip(np.floor(pos).astype(np.int64), 0, len(f) - 2)
+    w = (pos - i0)[None, :]
+    return grid, level[:, i0] * (1.0 - w) + level[:, i0 + 1] * w

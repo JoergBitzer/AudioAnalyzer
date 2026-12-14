@@ -152,9 +152,11 @@ class MainWindow(QMainWindow):
                                                      QKeySequence(Qt.Key.Key_Home))
         self.menu_cursor = self.menu_view.addMenu("")
         self.act_cur_file = self.menu_cursor.addAction("", self.state.cursor_to_file_start, QKeySequence(Qt.Key.Key_1))
-        self.act_cur_block = self.menu_cursor.addAction("", self.state.cursor_to_block_start,
-                                                        QKeySequence(Qt.Key.Key_2))
+        self.act_cur_region = self.menu_cursor.addAction("", self.state.cursor_to_region_start,
+                                                         QKeySequence(Qt.Key.Key_2))
         self.act_cur_view = self.menu_cursor.addAction("", self.state.cursor_to_view_start, QKeySequence(Qt.Key.Key_3))
+        self.act_cur_block = self.menu_cursor.addAction("", self.state.cursor_to_block_start,
+                                                        QKeySequence(Qt.Key.Key_4))
         self.menu_lang = mb.addMenu("")
         self.lang_group = QActionGroup(self)
         for code in i18n.available_languages():
@@ -177,8 +179,10 @@ class MainWindow(QMainWindow):
         self.act_block_region.setText(self.tr("Selected block as region (B)"))
         self.menu_cursor.setTitle(self.tr("Cursor (playback start)"))
         self.act_cur_file.setText(self.tr("To the start of the file (1)"))
-        self.act_cur_block.setText(self.tr("To the start of the selected block (2)"))
+        self.act_cur_region.setText(self.tr("To the start of the region (2)"))
         self.act_cur_view.setText(self.tr("To the start of the view (3)"))
+        self.act_cur_block.setText(self.tr("To the start of the selected block (4)"))
+        self.menu_cursor.setToolTip(self.tr("Shift + click in a track or the overview sets the cursor"))
         self.chk_crossfade.setText(self.tr("5 ms crossfade"))
         self.lbl_channel.setText("  " + self.tr("Playback:") + " ")
         idx = self.cmb_channel.currentIndex()

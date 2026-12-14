@@ -166,13 +166,31 @@ def test_cursor_keys(win, qtbot):
     st = win.state
     st.set_view(1.0, 2.0)
     st.set_block(100)
+    qtbot.keyClick(win, Qt.Key.Key_2)            # no region yet: cursor stays
+    assert st.cursor == 0
+    st.set_region((int(2.5 * FS), int(3.0 * FS)))
+    qtbot.keyClick(win, Qt.Key.Key_2)
+    assert st.cursor == int(2.5 * FS)
     qtbot.keyClick(win, Qt.Key.Key_3)
     assert st.cursor == FS
-    qtbot.keyClick(win, Qt.Key.Key_2)
+    qtbot.keyClick(win, Qt.Key.Key_4)
     assert st.cursor == 100 * st.stft.hop
     qtbot.keyClick(win, Qt.Key.Key_1)
     assert st.cursor == 0
     assert win.rows["waveform"].plot.cursor.value() == 0
+
+
+def test_shift_click_sets_cursor_in_track_and_overview(win, qtbot):
+    plot = win.rows["waveform"].plot
+    vp = plot.viewport()
+    pos = QPoint(vp.width() // 3, vp.height() // 2)
+    block_before = win.state.block
+    qtbot.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier, pos)
+    assert win.state.cursor == pytest.approx(plot.time_at(QPointF(pos)) * FS, abs=2)
+    assert win.state.block == block_before              # Shift + click does not change the block
+    qtbot.mouseClick(win.overview.plot.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier,
+                     _overview_point(win, 3.0, 0.5))
+    assert win.state.cursor / FS == pytest.approx(3.0, abs=0.01)
 
 
 def test_play_starts_at_cursor_pause_resumes_stop_returns(win):
@@ -222,3 +240,44 @@ def test_overview_upper_half_moves_view_lower_half_selects_block_and_region(win,
 def test_transport_buttons_have_icons_and_tooltips(win):
     for a in (win.act_play, win.act_pause, win.act_stop, win.act_loop, win.act_block_region):
         assert not a.icon().isNull() and a.text()
+
+
+def test_spectrogram_colour_range_and_block_spectrum_follow(win):
+    row = win.rows["spectrogram"]
+    row.set_levels(-90, -10)
+    assert row.colorbar.levels() == pytest.approx((-90, -10))
+    assert row.image.levels == pytest.approx([-90, -10])
+    assert row.side_plot.viewRange()[0] == pytest.approx([-90, -10])
+    assert (row.spin_db_lo.value(), row.spin_db_hi.value()) == (-90, -10)
+    row.spin_db_hi.setValue(0)
+    assert row.colorbar.levels()[1] == pytest.approx(0)
+
+
+def test_frequency_axis_log_and_zoom(win, qtbot):
+    row = win.rows["spectrogram"]
+    row.set_frequency_range(500, 2000)
+    assert row.plot.viewRange()[1] == pytest.approx([500, 2000])
+    assert row.side_plot.viewRange()[1] == pytest.approx([500, 2000])        # block spectrum follows
+    row.set_log_frequency(True)
+    assert row.plot.viewRange()[1] == pytest.approx(np.log10([500, 2000]))
+    qtbot.waitUntil(lambda: row.image.image is not None and row.image.image.shape[0] == 768, timeout=5000)
+    row.zoom_frequency(0.5, 1000)
+    lo, hi = row.f_range
+    assert np.log10(1000) - np.log10(lo) == pytest.approx(0.5 * np.log10(2), rel=1e-6)
+    row.reset_frequency_range()
+    assert row.f_range == (row.F_LOW_LOG, FS / 2)
+    vp = row.side_plot.viewport()
+    wheel(vp, 2)                                  # wheel over the block spectrum zooms frequency
+    assert row.f_range[1] - row.f_range[0] < FS / 2 - row.F_LOW_LOG
+    row.set_log_frequency(False)
+    row.reset_frequency_range()
+    assert row.f_range == (0.0, FS / 2)
+
+
+def test_stft_controls_in_header(win):
+    row = win.rows["spectrogram"]
+    row.cmb_n.setCurrentIndex(row.cmb_n.findData(4096))
+    row.cmb_n.activated.emit(row.cmb_n.currentIndex())
+    assert win.state.stft.block_len == 4096
+    win.state.set_stft(type(win.state.stft)(1024, "hamming", 0.5))
+    assert row.cmb_n.currentData() == 1024 and row.cmb_win.currentData() == "hamming" and row.cmb_ov.currentData() == 0.5
