@@ -1,6 +1,6 @@
 # AudioAnalyzer – Planung
 
-*Stand 2026-12-14, Version 1.0 in Vorbereitung*
+*Stand 2026-12-15, Version 1.0 in Arbeit*
 
 Der AudioAnalyzer ist ein freies Programm zum Ansehen und Anhören von Audiodateien: Wellenform, Spektrogramm, Blockspektrum, Pegelverlauf, Wiedergabe mit Schleife. Er wird parallel zur Vorlesung *Signalverarbeitung 2* entwickelt. In den Präsenzterminen arbeiten die Studierenden selbst damit, am eigenen Laptop und mit Kopfhörern.
 
@@ -29,6 +29,9 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 | E10 | Kein Apple-Entwicklerkonto: Die macOS-Fassung ist nicht signiert (Gatekeeper-Hinweis in der Anleitung). |
 | E12 | Wiedergabe mit Schleife ist Teil von Version 1.0. |
 | E13 | Kanalwahl Mono/Seite in 1.0; Voreinstellungen „harte Schleife“ und „−12 dB“. |
+| D7 | Zweisprachig: Oberfläche Englisch und Deutsch, vollständig über Übersetzungslisten, damit weitere Sprachen ohne Codeänderung dazukommen können (Abschnitt 5.5). |
+| D8 | Rechteinhaber in der Lizenz: Joerg Bitzer @ Jade University of Applied Sciences, 2026. |
+| D9 | Python ab 3.12. |
 
 ## 3 Fenster und Bedienung
 
@@ -100,11 +103,12 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 
 | Schicht | Inhalt | Abhängigkeiten |
 |---|---|---|
-| `io` | `lade(datei) -> Audio` (Daten float32, $f_s$, Format, Ladeweg); später ein zweiter Weg über ffmpeg | soundfile |
+| `audio_io` | `load(path) -> Audio` (Daten float32, $f_s$, Format, Ladeweg); später ein zweiter Weg über ffmpeg | soundfile |
 | `dsp` | reine Rechenfunktionen: STFT/Spektrogramm, Blockspektrum, RMS-Verlauf, Hüllkurve, später Kennwerte, Stereo, Welch | numpy, scipy |
-| `spuren` | eine Klasse je Merkmalsspur (Abschnitt 5.2) | dsp |
-| `wiedergabe` | Transportlogik (Position, Schleife, Überblendung, Kanalmatrix, Lautstärke) als reine Funktion; Ausgabegeräte `sounddevice` und Null-Gerät | numpy, sounddevice |
+| `tracks` | eine Klasse je Merkmalsspur (Abschnitt 5.2) | dsp |
+| `playback` | Transportlogik (Position, Schleife, Überblendung, Kanalmatrix, Lautstärke) als reine Klasse; Ausgabegeräte `sounddevice` und Null-Gerät | numpy, scipy, sounddevice |
 | `gui` | Hauptfenster, Übersicht, Spurenbereich, Transportleiste | PySide6, pyqtgraph |
+| `i18n` | Laden der Übersetzungen, Sprachwahl | PySide6 |
 
 `io`, `dsp` und die Transportlogik kommen ohne Qt aus und werden ohne Bildschirm und ohne Soundkarte mit pytest geprüft.
 
@@ -114,7 +118,7 @@ Jede Spur legt fest:
 
 - einen Namen;
 - ihre Parameter mit Voreinstellungen;
-- eine Rechenfunktion `berechne(x, fs, parameter)`, die eine Zeitreihe (Merkmal je Block) oder ein Bild (Zeit × Frequenz) liefert;
+- eine Rechenfunktion `compute(x, fs, params)`, die eine Zeitreihe (Merkmal je Block) oder ein Bild (Zeit × Frequenz) liefert;
 - die Art der Darstellung (Kurve, Bild, Zeitsignal).
 
 Neue Spuren werden registriert und erscheinen im Spurenbereich. Studierende können eigene Spuren als Beitrag einreichen.
@@ -137,22 +141,32 @@ AudioAnalyzer/
   src/audioanalyzer/
     __init__.py        __version__
     __main__.py        Start: audioanalyzer [datei]
-    io.py
-    dsp/               spektrogramm.py, pegel.py, ...
-    spuren/            basis.py, spektrogramm.py, wellenform.py, block.py, rms.py
-    wiedergabe/        transport.py (reine Logik), geraete.py
-    gui/               hauptfenster.py, uebersicht.py, spurenbereich.py, transport.py
+    audio_io.py
+    dsp/               spectrogram.py, level.py, envelope.py, ...
+    tracks/            base.py, spectrogram.py, waveform.py, block.py, rms.py
+    playback/          transport.py (reine Logik), devices.py
+    gui/               main_window.py, overview.py, track_area.py, transport_bar.py
+    i18n/              __init__.py; translations/audioanalyzer_de.ts (Quelle), *.qm (gebaut)
   tests/               pytest, ohne Bildschirm und ohne Soundkarte
   testdateien/         erzeugt von tests/erzeuge_testdateien.py (nicht im Repository)
   packaging/           PyInstaller, .desktop-Datei, Inno Setup, Info.plist
   .github/workflows/   Tests und Pakete für Linux, Windows, macOS
 ```
 
-Bezeichner im Code: deutsch, passend zur Vorlesung (`lade`, `berechne`, `spuren`). Kommentare und Docstrings deutsch.
+**Sprache im Code (Folge aus D7):** Bezeichner, Kommentare und Docstrings sind englisch, ebenso die Ausgangstexte der Oberfläche; die deutsche Oberfläche kommt aus der Übersetzungsliste. So können auch Nutzer außerhalb der Vorlesung mitlesen und beitragen. Die Notebook-Funktionen der Vorlesung bleiben deutsch; ihre Gegenstücke im Analyzer heißen z. B. `level()` statt `pegel()`, die Zuordnung steht in der README.
+
+### 5.5 Zwei Sprachen über Übersetzungslisten (D7)
+
+- Alle sichtbaren Texte laufen über Qts Übersetzungssystem (`QCoreApplication.translate` bzw. `self.tr`). Ausgangssprache ist Englisch.
+- Die Übersetzungsliste ist eine Qt-Linguist-Datei `audioanalyzer_de.ts` (XML, mit Qt Linguist oder jedem Texteditor bearbeitbar). `pyside6-lupdate` sammelt neue Texte aus dem Code ein, `pyside6-lrelease` übersetzt sie in die kompakte `.qm`-Datei, die das Programm lädt.
+- Eine neue Sprache = eine neue `.ts`-Datei; am Code ändert sich nichts.
+- Sprache: beim Start die Systemsprache, im Menü umschaltbar und gespeichert (`QSettings`).
+- Zahlen in der Oberfläche folgen der Sprache (Dezimalkomma im Deutschen) über `QLocale`.
+- Ein Test prüft, dass jede `.ts`-Datei für jeden Text im Code eine Übersetzung hat.
 
 ## 6 Technik und Umgebung
 
-- **Python** ab 3.11; Pakete: PySide6, pyqtgraph, numpy, scipy, soundfile, sounddevice.
+- **Python** ab 3.12 (D9); Pakete: PySide6, pyqtgraph, numpy, scipy, soundfile, sounddevice.
 - **Formate 1.0:** über `soundfile`/libsndfile WAV (16/24/32 bit, float), FLAC, OGG, MP3. Beim Lesen von MP3 gleicht libsndfile Encoder-Verzögerung und Auffüllung aus: Die Datei hat keinen Versatz gegenüber dem Original.
 - **ffmpeg (später):** über PyAV, dessen pip-Pakete die ffmpeg-Bibliotheken mitbringen. Lizenz vor der ersten Verteilung prüfen (LGPL-Bauweise erforderlich, sonst GPL).
 - **Linux:** PortAudio kommt aus der Distribution (`libportaudio2`) und wird ins PyInstaller-Paket eingebunden. Unter Windows und macOS bringen die pip-Pakete PortAudio mit.
@@ -213,6 +227,4 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 
 ## 11 Offene Fragen
 
-1. **Sprache im Repository:** Oberfläche, Code und Dokumentation deutsch (Vorschlag), oder Oberfläche zweisprachig für spätere Nutzung außerhalb der Vorlesung? AN: Definitiv zweisprachig, am BEsten Vollportierbar über Überstezungslisten. Wir bauen ENglish und Deutsch.
-2. **Copyright-Zeile in der LICENSE:** zurzeit „AudioAnalyzer contributors“. Soll dort Ihr Name oder die Hochschule stehen? AN: Beides, Joerg Bitzer @ Jade University of Applied Sciences, 2026.
-3. **Python-Mindestversion:** 3.11 (Vorschlag) oder neuer? AN: Ich denke 3.12 ist OK.
+1. **Englische Bezeichner im Code** (Abschnitt 5.4, Folge aus D7): so umgesetzt. Einverstanden?
