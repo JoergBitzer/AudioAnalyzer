@@ -58,8 +58,11 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 +------------------------------------------------------------+
 ```
 
-- Die **Transportleiste** oben steuert die Wiedergabe (Abschnitt 4).
-- Die **Übersicht** zeigt immer die ganze Datei; der sichtbare Ausschnitt ist ein verschiebbares Rechteck.
+- Die **Transportleiste** oben steuert die Wiedergabe (Abschnitt 4) mit den üblichen Piktogrammen der Audioprogramme: Dreieck (Abspielen), zwei Striche (Pause), Quadrat (Stopp), Kreispfeile (Schleife); dazu „gewählter Block als Bereich“. Der Text steht im Tooltip.
+- Die **Übersicht** zeigt immer die ganze Datei und ist zweigeteilt:
+    - **obere Hälfte** (Werte über null): die Ansicht. Das blaue Rechteck verschieben oder an den Kanten ziehen (Zoom); Klick daneben zentriert die Ansicht; Mausrad zoomt.
+    - **untere Hälfte** (Werte unter null): Block und Bereich. Klick wählt den Block (die Ansicht folgt, falls nötig), Ziehen wählt den Bereich für die Schleife.
+- Der **Cursor** (orange gestrichelt, in Übersicht und allen Spuren) ist der Startpunkt der Wiedergabe. Tasten: 1 = Anfang der Datei, 2 = Anfang des gewählten Blocks, 3 = Anfang der Ansicht.
 - Im **Spurenbereich** teilen alle Spuren die Zeitachse des Ausschnitts. Das Blockspektrum steht rechts neben dem Spektrogramm, mit derselben Frequenzachse, um 90° gedreht. Die Spur „Gewählter Block“ hat eine eigene, kurze Zeitachse.
 - Die **Abspielmarke** läuft in Übersicht und allen Spuren mit; ein gewählter Bereich ist überall hell hinterlegt.
 
@@ -67,11 +70,13 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 |---|---|
 | Mausrad | Spurenbereich senkrecht scrollen |
 | Strg + Mausrad | Zoom in der Zeit um die Mausposition |
-| Umschalt + Mausrad, Ziehen in der Übersicht | Ausschnitt zeitlich verschieben |
+| Umschalt + Mausrad, Ziehen in der oberen Hälfte der Übersicht | Ausschnitt zeitlich verschieben |
+| Klick/Ziehen in der unteren Hälfte der Übersicht | Block wählen / Bereich wählen |
+| 1, 2, 3 | Cursor an den Anfang der Datei / des Blocks / der Ansicht |
 | Klick in eine Spur | Block wählen; „Gewählter Block“, „Blockspektrum“ und Kennwerte folgen |
 | Ziehen in einer Spur | Bereich wählen (für Wiedergabe und Schleife) |
-| Esc | Wiedergabe stoppen (Marke zurück zum Start); ohne Wiedergabe: Bereich aufheben |
-| Leertaste | Wiedergabe starten oder anhalten |
+| Esc | Wiedergabe stoppen, zurück zum Cursor; ohne Wiedergabe: Bereich aufheben |
+| Leertaste | Abspielen ab dem Cursor bzw. Pause; nach einer Pause geht es an derselben Stelle weiter |
 | L | Schleife ein und aus |
 | B | gewählten Block (Länge $N$) als Bereich übernehmen |
 | Kontextmenü einer Spur | ein- und ausblenden, Höhe, Parameter (Blocklänge, Fenster, Überlappung) |
@@ -80,7 +85,7 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 
 ## 4 Wiedergabe und Schleife
 
-- **Abspielen, Anhalten, Stopp.** Start am gewählten Block oder am Anfang des gewählten Bereichs.
+- **Abspielen, Pause, Stopp.** Start am Cursor. Pause hält an, Abspielen setzt dort fort; Stopp kehrt zum Cursor zurück. Ist die Schleife an und ein Bereich gewählt, bleibt die Wiedergabe im Bereich: Start am Cursor, wenn er im Bereich liegt, sonst am Bereichsanfang. Ohne Schleife wird der Bereich ignoriert.
 - **Schleife:** Der Bereich wird ohne Lücke wiederholt; ein neu gewählter Bereich gilt ab dem nächsten Durchlauf. Die Bereichsgrenzen können auf das Blockraster einrasten.
 - **Übergang an der Schleifengrenze:** „hart“ (Voreinstellung) oder „Überblendung 5 ms“. Hart heißt: Man hört genau die periodische Fortsetzung des Bereichs, so wie die DFT sie annimmt.
 - **Kanalwahl:** Stereo, nur L, nur R, Mono $(L+R)/2$, Seite $(L-R)/2$.
@@ -199,7 +204,7 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 | F9 | Drag & Drop; Aufruf `audioanalyzer datei` | – |
 | F10 | „Öffnen mit …“ auf allen drei Plattformen | Rechtsklick auf eine MP3-Datei in Thunar, Explorer und Finder |
 | F11 | Export der Ansicht als PNG | – |
-| F12 | Wiedergabe: Abspielen, Anhalten, Stopp; Start am gewählten Block oder Bereichsanfang; mitlaufende Abspielmarke | Impulsfolge mit 1 Hz: Klick und Durchgang der Marke stimmen auf etwa 30 ms überein |
+| F12 | Wiedergabe: Abspielen, Pause, Stopp; Start am Cursor (Tasten 1–3); mitlaufende Abspielmarke | Impulsfolge mit 1 Hz: Klick und Durchgang der Marke stimmen auf etwa 30 ms überein |
 | F13 | Schleife über einen Bereich, lückenlos; Übergang hart oder 5 ms Überblendung; Taste B | Null-Gerät: Ausgabe gleich `np.tile(bereich, ...)`, Abtastwert für Abtastwert; 1-kHz-Sinus über 10 Perioden ohne, über 10,5 Perioden mit Sprung |
 | F14 | Kanalwahl Stereo/L/R/Mono/Seite; Lautstärke −40…0 dB, Voreinstellung −12 dB | Datei mit $L = R$: Seite exakt null; bei 0 dB Ausgabe gleich Datei |
 | F15 | Wiedergabe beliebiger Abtastraten, bei Bedarf mit Umrechnung | 1-kHz-Sinus in einer 8-kHz-Datei: im Null-Gerät bei 48 kHz Linie bei 1 kHz, Spiegel bei 7 kHz unter −60 dB (Prüfrechnung: −72 dB) |

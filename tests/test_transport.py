@@ -33,13 +33,44 @@ def test_plays_to_end_and_stops():
     assert not t.playing and np.all(y[10000:] == 0)
 
 
-def test_f12_start_at_region_start_without_loop_plays_region_once():
+def test_f12_without_loop_the_region_is_ignored():
     x = np.arange(1000, dtype=np.float32) / 1000
     t = unity(Transport(x, FS))
     t.set_region(200, 300)
+    t.set_position(100)
     t.play()
-    y = NullOutput(t, 64).render(400)
-    assert np.array_equal(y[:100, 0], x[200:300]) and np.all(y[100:] == 0) and not t.playing
+    y = NullOutput(t, 64).render(1000)
+    assert np.array_equal(y[:900, 0], x[100:]) and not t.playing
+
+
+def test_f12_loop_starts_at_cursor_inside_region_else_at_region_start():
+    x = np.arange(1000, dtype=np.float32) / 1000
+    for cursor, first in ((250, 250), (50, 200), (600, 200)):
+        t = unity(Transport(x, FS))
+        t.loop = True
+        t.set_region(200, 300)
+        t.set_position(cursor)
+        t.play()
+        y = NullOutput(t, 64).render(10)
+        assert y[0, 0] == x[first]
+
+
+def test_pause_resumes_stop_returns_to_cursor():
+    x = np.arange(48000, dtype=np.float32) / 48000
+    t = unity(Transport(x, FS))
+    t.set_position(1000)
+    t.play()
+    out = NullOutput(t, 500)
+    out.render(1000)
+    t.pause()
+    out.render(500)
+    assert t.paused and t.position == 1000 + 1000 + 240
+    t.play()
+    y = out.render(10)
+    assert y[0, 0] == x[2240]
+    t.stop()
+    out.render(500)
+    assert t.position == 1000 and not t.paused
 
 
 def test_f13_hard_loop_is_tiled_region():
@@ -138,7 +169,7 @@ def test_f14_gain():
     assert np.allclose(NullOutput(t).render(1000), 0.05, atol=1e-7)
 
 
-def test_pause_fades_out_in_5ms_and_keeps_position_stop_returns():
+def test_pause_fades_out_in_5ms_and_keeps_position_stop_returns_to_cursor():
     x = np.ones(48000, np.float32)
     t = unity(Transport(x, FS))
     t.set_position(1000)
@@ -153,7 +184,7 @@ def test_pause_fades_out_in_5ms_and_keeps_position_stop_returns():
     out.render(512)
     t.stop()
     out.render(1024)
-    assert t.position == 1000 + 1024 + 240
+    assert t.position == 1000          # stop returns to the cursor, not to the pause position
 
 
 def test_f15_resampling_8khz_file_on_48khz_device():

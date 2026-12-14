@@ -23,6 +23,7 @@ class ViewState(QObject):
     view_changed = Signal(float, float)          # visible start, end in s
     block_changed = Signal(int)                  # selected block index
     region_changed = Signal(object)              # (start, end) in samples, or None
+    cursor_changed = Signal(int)                 # cursor (playback start) in samples
     params_changed = Signal()                    # STFT/RMS parameters or analysis channel
 
     MIN_VIEW_S = 0.002
@@ -37,6 +38,7 @@ class ViewState(QObject):
         self.channel = AnalysisChannel.MID
         self.block = 0
         self.region: tuple[int, int] | None = None
+        self.cursor = 0
         self.view = (0.0, 1.0)
 
     # ------------------------------------------------------------------ audio
@@ -45,11 +47,13 @@ class ViewState(QObject):
         self.envelopes = [EnvelopePyramid(audio.data[:, c]) for c in range(audio.n_channels)]
         self._update_mono()
         self.region = None
+        self.cursor = 0
         self.view = (0.0, audio.duration)
         self.block = 0
         self.audio_changed.emit()
         self.view_changed.emit(*self.view)
         self.region_changed.emit(None)
+        self.cursor_changed.emit(0)
         self.set_block_at(audio.duration / 2)
 
     def _update_mono(self):
@@ -122,6 +126,20 @@ class ViewState(QObject):
             region = (a, b) if b - a >= 2 else None
         self.region = region
         self.region_changed.emit(region)
+
+    def set_cursor(self, sample: int):
+        n = self.audio.n_samples if self.audio else 0
+        self.cursor = int(min(max(sample, 0), max(n - 1, 0)))
+        self.cursor_changed.emit(self.cursor)
+
+    def cursor_to_file_start(self):
+        self.set_cursor(0)
+
+    def cursor_to_block_start(self):
+        self.set_cursor(self.block * self.stft.hop)
+
+    def cursor_to_view_start(self):
+        self.set_cursor(int(round(self.view[0] * self.fs)))
 
     def set_stft(self, params: StftParams):
         t_mid = sum(self.block_range_s()) / 2

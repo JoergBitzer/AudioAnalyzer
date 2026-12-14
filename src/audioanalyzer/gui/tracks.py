@@ -25,6 +25,7 @@ LEVEL_RANGE = (-120.0, 0.0)
 CHANNEL_COLOURS = ("#1f77b4", "#d62728")
 BLOCK_BRUSH = (44, 160, 44, 45)
 REGION_BRUSH = (255, 200, 0, 55)
+CURSOR_PEN = pg.mkPen((230, 120, 0), width=2, style=Qt.PenStyle.DashLine)
 MAX_COLUMNS = 1600
 
 
@@ -84,6 +85,10 @@ class TimePlot(pg.PlotWidget):
         self.playhead.setZValue(20)
         self.playhead.hide()
         self.addItem(self.playhead, ignoreBounds=True)
+        self.cursor = pg.InfiniteLine(angle=90, pen=CURSOR_PEN)
+        self.cursor.setZValue(19)
+        self.addItem(self.cursor, ignoreBounds=True)
+        state.cursor_changed.connect(lambda s: self.cursor.setValue(s / self.state.fs))
         state.view_changed.connect(self._on_view)
         state.region_changed.connect(self._on_region)
         state.block_changed.connect(self._on_block)
@@ -501,35 +506,69 @@ class RmsRow(TrackRow):
 
 # ---------------------------------------------------------------------------------------------- overview
 class Overview(QWidget):
-    """Waveform of the whole file; the visible range is a draggable rectangle."""
+    """Waveform of the whole file, split into two halves.
+
+    * Upper half (values above zero): the view. Drag the blue rectangle to move it, drag its edges to zoom,
+      click elsewhere to centre the view there, wheel zooms (Shift + wheel pans).
+    * Lower half (values below zero): block and region. Click selects the block, dragging selects the region
+      (for the loop).
+    """
+
+    DRAG_PIXELS = 4
 
     def __init__(self, state: ViewState):
         super().__init__()
         self.state = state
         self.plot = _plain_plot()
-        self.plot.setLabel("bottom", self.tr("Time"), units="s")
-        self.plot.setYRange(-1.05, 1.05, padding=0)
+        self.plot.setYRange(-1.12, 1.12, padding=0)
         self.plot.getAxis("left").setStyle(showValues=False)
+        self.plot.getAxis("left").setWidth(62)
+        self.plot.showGrid(x=True, y=False)
         self.curves = []
-        self.view_item = pg.LinearRegionItem(brush=(31, 119, 180, 40), pen=pg.mkPen((31, 119, 180), width=2))
+        self.plot.addItem(pg.InfiniteLine(pos=0, angle=0, pen=pg.mkPen((150, 150, 150), width=1)), ignoreBounds=True)
+        self.view_item = pg.LinearRegionItem(brush=(31, 119, 180, 50), pen=pg.mkPen((31, 119, 180), width=2),
+                                             span=(0.5, 1.0))
         self.view_item.setZValue(10)
         self.plot.addItem(self.view_item, ignoreBounds=True)
-        self.region_item = pg.LinearRegionItem(movable=False, brush=REGION_BRUSH, pen=pg.mkPen(None))
+        self.region_item = pg.LinearRegionItem(movable=False, brush=(255, 200, 0, 110), pen=pg.mkPen(None),
+                                               span=(0.0, 0.5))
         self.region_item.hide()
         self.plot.addItem(self.region_item, ignoreBounds=True)
+        self.block_item = pg.LinearRegionItem(movable=False, brush=(44, 160, 44, 120),
+                                              pen=pg.mkPen((44, 160, 44), width=2), span=(0.0, 0.5))
+        self.plot.addItem(self.block_item, ignoreBounds=True)
+        self.cursor = pg.InfiniteLine(angle=90, pen=CURSOR_PEN)
+        self.cursor.setZValue(19)
+        self.plot.addItem(self.cursor, ignoreBounds=True)
         self.playhead = pg.InfiniteLine(angle=90, pen=pg.mkPen((0, 0, 0), width=2))
+        self.playhead.setZValue(20)
         self.playhead.hide()
         self.plot.addItem(self.playhead, ignoreBounds=True)
+        self.hint_view = pg.TextItem(color=(31, 119, 180), anchor=(0, 0))
+        self.hint_block = pg.TextItem(color=(60, 130, 60), anchor=(0, 1))
+        for h in (self.hint_view, self.hint_block):
+            h.setZValue(30)
+            self.plot.addItem(h, ignoreBounds=True)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(4, 2, 4 + SIDE_WIDTH + 4, 2)
         lay.addWidget(self.plot)
-        self.setFixedHeight(120)
+        self.setFixedHeight(112)
         self._updating = False
+        self._press = None
+        self._dragging = False
         self.view_item.sigRegionChanged.connect(self._on_drag)
         state.audio_changed.connect(self._on_audio)
         state.view_changed.connect(self._on_view)
         state.region_changed.connect(self._on_region)
+        state.block_changed.connect(self._on_block)
+        state.params_changed.connect(lambda: self._on_block(state.block))
+        state.cursor_changed.connect(lambda s: self.cursor.setValue(s / self.state.fs))
         self.plot.viewport().installEventFilter(self)
+        self.retranslate()
+
+    def retranslate(self):
+        self.hint_view.setText(self.tr("view"))
+        self.hint_block.setText(self.tr("block / region"))
 
     def _on_audio(self):
         st = self.state
@@ -544,6 +583,8 @@ class Overview(QWidget):
                                               pen=pg.mkPen(CHANNEL_COLOURS[i], width=1)))
         self.plot.setXRange(0, st.duration, padding=0)
         self.view_item.setBounds((0, st.duration))
+        self.hint_view.setPos(0, 1.12)
+        self.hint_block.setPos(0, -1.12)
 
     def _on_view(self, s, e):
         self._updating = True
@@ -562,8 +603,9 @@ class Overview(QWidget):
             self.region_item.setRegion((region[0] / self.state.fs, region[1] / self.state.fs))
             self.region_item.show()
 
-    def retranslate(self):
-        self.plot.setLabel("bottom", self.tr("Time"), units="s")
+    def _on_block(self, _index):
+        if self.state.audio is not None:
+            self.block_item.setRegion(self.state.block_range_s())
 
     def set_playhead(self, t):
         if t is None:
@@ -572,22 +614,47 @@ class Overview(QWidget):
             self.playhead.setValue(t)
             self.playhead.show()
 
+    def _map(self, pos) -> QPointF:
+        return self.plot.getPlotItem().vb.mapSceneToView(self.plot.mapToScene(pos.toPoint()))
+
     def eventFilter(self, obj, ev):
-        if self.state.audio is None:
+        st = self.state
+        if st.audio is None:
             return False
-        if ev.type() == QEvent.Type.Wheel:
+        t = ev.type()
+        if t == QEvent.Type.Wheel:
             d = ev.angleDelta()
             steps = (d.y() or d.x()) / 120.0
-            t = self.plot.getPlotItem().vb.mapSceneToView(self.plot.mapToScene(ev.position().toPoint())).x()
             if ev.modifiers() & Qt.KeyboardModifier.ShiftModifier:
-                self.state.pan(-0.1 * steps)
+                st.pan(-0.1 * steps)
             else:
-                self.state.zoom(0.8 ** steps, t)
+                st.zoom(0.8 ** steps, self._map(ev.position()).x())
             return True
-        if ev.type() == QEvent.Type.MouseButtonDblClick:
-            t = self.plot.getPlotItem().vb.mapSceneToView(self.plot.mapToScene(ev.position().toPoint())).x()
-            s, e = self.state.view
-            self.state.set_view(t - (e - s) / 2, t + (e - s) / 2)
+        if t == QEvent.Type.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton:
+            p = self._map(ev.position())
+            if p.y() >= 0:                                   # upper half: the view
+                s, e = st.view
+                if s <= p.x() <= e:
+                    return False                             # let the rectangle be dragged or resized
+                st.set_view(p.x() - (e - s) / 2, p.x() + (e - s) / 2)
+                return True
+            self._press = (ev.position(), p.x())             # lower half: block or region
+            self._dragging = False
+            return True
+        if t == QEvent.Type.MouseMove and self._press is not None:
+            if not self._dragging and (ev.position() - self._press[0]).manhattanLength() > self.DRAG_PIXELS:
+                self._dragging = True
+            if self._dragging:
+                st.set_region((self._press[1] * st.fs, self._map(ev.position()).x() * st.fs))
+            return True
+        if t == QEvent.Type.MouseButtonRelease and self._press is not None:
+            if not self._dragging:
+                st.set_block_at(self._press[1])
+                s, e = st.view
+                if not s <= self._press[1] <= e:             # keep the selected block visible
+                    st.set_view(self._press[1] - (e - s) / 2, self._press[1] + (e - s) / 2)
+            self._press = None
+            self._dragging = False
             return True
         return False
 

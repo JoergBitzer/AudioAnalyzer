@@ -3,15 +3,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QSettings, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QLabel, QMainWindow, QMessageBox, QScrollArea,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QLabel, QMainWindow, QMessageBox, QScrollArea,
                                QSlider, QToolBar, QVBoxLayout, QWidget)
 
 from .. import __version__, i18n
 from ..audio_io import AudioLoadError, LoadErrorKind, load
 from ..playback import ChannelMode, LoopTransition
 from ..playback.transport import GAIN_DEFAULT_DB, GAIN_MAX_DB, GAIN_MIN_DB
+from . import icons
 from .state import AnalysisChannel, ViewState
 from .tracks import BlockRow, Overview, RmsRow, SpectrogramRow, WaveformRow, fmt_num
 
@@ -25,7 +26,12 @@ class MainWindow(QMainWindow):
         self.state = ViewState()
         self._output_factory = output_factory
         self.output = None
-        self.resize(1400, 950)
+        screen = QApplication.primaryScreen()
+        if screen is not None:                     # fit the window onto the screen
+            g = screen.availableGeometry()
+            self.resize(min(1400, int(0.92 * g.width())), min(950, int(0.88 * g.height())))
+        else:
+            self.resize(1400, 950)
         self.setAcceptDrops(True)
 
         central = QWidget()
@@ -60,6 +66,7 @@ class MainWindow(QMainWindow):
         self.timer.setInterval(33)                 # about 30 frames per second
         self.timer.timeout.connect(self._tick)
         self.state.region_changed.connect(self._on_region)
+        self.state.cursor_changed.connect(self._on_cursor)
         self.retranslate()
 
     # ------------------------------------------------------------------ building
@@ -67,16 +74,25 @@ class MainWindow(QMainWindow):
         tb = QToolBar()
         tb.setMovable(False)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, tb)
-        self.act_play = QAction(self, shortcut=QKeySequence(Qt.Key.Key_Space))
-        self.act_play.triggered.connect(self.toggle_play)
-        self.act_stop = QAction(self, shortcut=QKeySequence(Qt.Key.Key_Escape))
+        tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        tb.setIconSize(QSize(26, 26))
+        self.act_play = QAction(icons.play(), "", self)
+        self.act_play.triggered.connect(self.play)
+        self.act_pause = QAction(icons.pause(), "", self)
+        self.act_pause.triggered.connect(self.pause)
+        self.act_stop = QAction(icons.stop(), "", self, shortcut=QKeySequence(Qt.Key.Key_Escape))
         self.act_stop.triggered.connect(self.stop_or_clear)
-        self.act_loop = QAction(self, checkable=True, shortcut=QKeySequence(Qt.Key.Key_L))
+        self.act_loop = QAction(icons.loop(), "", self, checkable=True, shortcut=QKeySequence(Qt.Key.Key_L))
         self.act_loop.toggled.connect(self._on_loop)
-        self.act_block_region = QAction(self, shortcut=QKeySequence(Qt.Key.Key_B))
+        self.act_block_region = QAction(icons.block_region(), "", self, shortcut=QKeySequence(Qt.Key.Key_B))
         self.act_block_region.triggered.connect(self.block_as_region)
-        for a in (self.act_play, self.act_stop, self.act_loop, self.act_block_region):
+        for a in (self.act_play, self.act_pause, self.act_stop, self.act_loop):
             tb.addAction(a)
+        tb.addSeparator()
+        tb.addAction(self.act_block_region)
+        self.act_toggle = QAction(self, shortcut=QKeySequence(Qt.Key.Key_Space))   # Space: play or pause
+        self.act_toggle.triggered.connect(self.toggle_play)
+        self.addAction(self.act_toggle)
         self.chk_crossfade = QCheckBox()
         self.chk_crossfade.toggled.connect(self._on_transition)
         tb.addWidget(self.chk_crossfade)
@@ -134,6 +150,11 @@ class MainWindow(QMainWindow):
             self.channel_actions[ch] = a
         self.act_zoom_all = self.menu_view.addAction("", lambda: self.state.set_view(0, self.state.duration),
                                                      QKeySequence(Qt.Key.Key_Home))
+        self.menu_cursor = self.menu_view.addMenu("")
+        self.act_cur_file = self.menu_cursor.addAction("", self.state.cursor_to_file_start, QKeySequence(Qt.Key.Key_1))
+        self.act_cur_block = self.menu_cursor.addAction("", self.state.cursor_to_block_start,
+                                                        QKeySequence(Qt.Key.Key_2))
+        self.act_cur_view = self.menu_cursor.addAction("", self.state.cursor_to_view_start, QKeySequence(Qt.Key.Key_3))
         self.menu_lang = mb.addMenu("")
         self.lang_group = QActionGroup(self)
         for code in i18n.available_languages():
@@ -149,10 +170,15 @@ class MainWindow(QMainWindow):
         """Set all texts (again) - called at start and after a language change."""
         self.setWindowTitle(self.tr("AudioAnalyzer {v}").format(v=__version__)
                             + (f" – {self.state.audio.path.name}" if self.state.audio else ""))
-        self.act_play.setText(self.tr("Play/Pause (Space)"))
-        self.act_stop.setText(self.tr("Stop (Esc)"))
-        self.act_loop.setText(self.tr("Loop (L)"))
-        self.act_block_region.setText(self.tr("Block as region (B)"))
+        self.act_play.setText(self.tr("Play from the cursor (Space)"))
+        self.act_pause.setText(self.tr("Pause (Space)"))
+        self.act_stop.setText(self.tr("Stop, back to the cursor (Esc); when stopped: clear the region"))
+        self.act_loop.setText(self.tr("Loop the region (L)"))
+        self.act_block_region.setText(self.tr("Selected block as region (B)"))
+        self.menu_cursor.setTitle(self.tr("Cursor (playback start)"))
+        self.act_cur_file.setText(self.tr("To the start of the file (1)"))
+        self.act_cur_block.setText(self.tr("To the start of the selected block (2)"))
+        self.act_cur_view.setText(self.tr("To the start of the view (3)"))
         self.chk_crossfade.setText(self.tr("5 ms crossfade"))
         self.lbl_channel.setText("  " + self.tr("Playback:") + " ")
         idx = self.cmb_channel.currentIndex()
@@ -297,17 +323,32 @@ class MainWindow(QMainWindow):
             self.output = None
             self._set_playheads(None)
 
-    def toggle_play(self):
+    def play(self):
+        """Start at the cursor; after a pause, continue where playback stopped."""
         if not self._ensure_output():
             return
-        t = self.output.transport
-        if t.playing:
-            t.pause()
+        tr = self.output.transport
+        if tr.playing:
+            return
+        if not tr.paused:
+            tr.set_position(self.state.cursor)
+        tr.play()
+        self.timer.start()
+
+    def pause(self):
+        if self.output is not None and self.output.transport.playing:
+            self.output.transport.pause()
+
+    def toggle_play(self):
+        if self.output is not None and self.output.transport.playing:
+            self.pause()
         else:
-            if self.state.region is None:
-                t.set_position(self.state.block * self.state.stft.hop)
-            t.play()
-            self.timer.start()
+            self.play()
+
+    def _on_cursor(self, sample: int):
+        if self.output is not None and not self.output.transport.playing:
+            self.output.transport.set_position(sample)      # a new cursor cancels a pause
+        self._update_time_label()
 
     def stop_or_clear(self):
         if self.output is not None and self.output.transport.playing:
@@ -369,8 +410,9 @@ class MainWindow(QMainWindow):
         if self.state.audio is None:
             self.lbl_time.setText(self.tr("Open a file or drop it here"))
             return
-        t = 0.0 if t is None else t
-        text = f"{fmt_time(t)} / {fmt_time(self.state.duration)}"
+        t = self.state.cursor / self.state.fs if t is None else t
+        text = f"{fmt_time(t)} / {fmt_time(self.state.duration)}   " + self.tr("Cursor {c}").format(
+            c=fmt_time(self.state.cursor / self.state.fs))
         if self.state.region is not None:
             a, b = (v / self.state.fs for v in self.state.region)
             text += "   " + self.tr("Region {a}–{b}").format(a=fmt_time(a), b=fmt_time(b))

@@ -160,3 +160,65 @@ def test_load_error_messages(win, write):
     assert "700.0" in win.load_error_text(e) and "600" in win.load_error_text(e)
     assert not win.open_file(write("three.wav", np.zeros((100, 3)), FS))
     assert win.state.audio.path.name == "test.wav"      # the old file stays open
+
+
+def test_cursor_keys(win, qtbot):
+    st = win.state
+    st.set_view(1.0, 2.0)
+    st.set_block(100)
+    qtbot.keyClick(win, Qt.Key.Key_3)
+    assert st.cursor == FS
+    qtbot.keyClick(win, Qt.Key.Key_2)
+    assert st.cursor == 100 * st.stft.hop
+    qtbot.keyClick(win, Qt.Key.Key_1)
+    assert st.cursor == 0
+    assert win.rows["waveform"].plot.cursor.value() == 0
+
+
+def test_play_starts_at_cursor_pause_resumes_stop_returns(win):
+    win.sld_gain.setValue(0)
+    win.state.set_cursor(FS)                 # 1 s
+    win.play()
+    t = win.output.transport
+    d = win.state.audio.data
+    y = win.output.null.render(1000)
+    assert np.allclose(y[:, 0], d[FS:FS + 1000, 0], atol=1e-7)
+    win.toggle_play()                        # Space while playing: pause
+    win.output.null.render(1024)
+    assert t.paused and not t.playing
+    win.toggle_play()                        # Space again: continue
+    assert t.position == pytest.approx(FS + 1000 + 240)
+    win.stop_or_clear()
+    win.output.null.render(1024)
+    assert t.position == FS                  # back to the cursor
+
+
+def _overview_point(win, t_s, y_value):
+    ov = win.overview.plot
+    vb = ov.getPlotItem().vb
+    scene = vb.mapViewToScene(QPointF(t_s, y_value))
+    return ov.mapFromScene(scene)
+
+
+def test_overview_upper_half_moves_view_lower_half_selects_block_and_region(win, qtbot):
+    st = win.state
+    st.set_view(0.0, 0.5)
+    vp = win.overview.plot.viewport()
+    qtbot.mouseClick(vp, Qt.MouseButton.LeftButton, pos=_overview_point(win, 3.0, 0.6))
+    s, e = st.view
+    assert (s + e) / 2 == pytest.approx(3.0, abs=0.02) and e - s == pytest.approx(0.5)
+    qtbot.mouseClick(vp, Qt.MouseButton.LeftButton, pos=_overview_point(win, 1.0, -0.6))
+    b0, b1 = st.block_range_s()
+    assert (b0 + b1) / 2 == pytest.approx(1.0, abs=0.02)
+    s, e = st.view
+    assert s <= 1.0 <= e                      # the view follows to the selected block
+    qtbot.mousePress(vp, Qt.MouseButton.LeftButton, pos=_overview_point(win, 2.0, -0.6))
+    qtbot.mouseMove(vp, _overview_point(win, 2.5, -0.6))
+    qtbot.mouseRelease(vp, Qt.MouseButton.LeftButton, pos=_overview_point(win, 2.5, -0.6))
+    a, b = st.region
+    assert a / FS == pytest.approx(2.0, abs=0.02) and b / FS == pytest.approx(2.5, abs=0.02)
+
+
+def test_transport_buttons_have_icons_and_tooltips(win):
+    for a in (win.act_play, win.act_pause, win.act_stop, win.act_loop, win.act_block_region):
+        assert not a.icon().isNull() and a.text()

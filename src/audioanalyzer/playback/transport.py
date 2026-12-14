@@ -86,6 +86,7 @@ class Transport:
         self._pos = 0                       # in output samples
         self._start_pos = 0
         self._playing = False
+        self._paused = False
         self.loop = False
         self.transition = LoopTransition.HARD
         self._region: Region | None = None  # in output samples
@@ -140,9 +141,15 @@ class Transport:
         self._matrix = channel_matrix(mode, self._n_in)
 
     # ------------------------------------------------------------------ control (GUI thread)
+    @property
+    def paused(self) -> bool:
+        return self._paused
+
     def set_position(self, file_sample: float):
+        """Move to ``file_sample`` (the cursor); stop returns here. Cancels a pause."""
         self._pos = int(np.clip(self._to_out(file_sample), 0, len(self._play)))
         self._start_pos = self._pos
+        self._paused = False
 
     def set_region(self, start: int | None, end: int | None = None):
         """Select a region (file samples) or clear it with ``set_region(None)``.
@@ -162,13 +169,21 @@ class Transport:
             self._pending = None
 
     def play(self):
+        """Start at the current position (the cursor, or where playback was paused).
+
+        With loop on and a region selected, playback stays in the region: it starts at the position if that
+        lies inside the region, otherwise at the region start. With loop off the region is ignored.
+        """
         if self._playing and self._fade_left == 0:
             return
-        if self._region is not None:
-            self._pos = self._region.start
+        r = self._region
+        if self.loop and r is not None and not r.start <= self._pos < r.end:
+            self._pos = r.start
         elif self._pos >= len(self._play):
             self._pos = 0
-        self._start_pos = self._pos
+        if not self._paused:
+            self._start_pos = self._pos
+        self._paused = False
         self._fade_left = 0
         self._after_fade = None
         self._playing = True
@@ -177,9 +192,11 @@ class Transport:
         """Fade out over 5 ms, keep the position."""
         if self._playing:
             self._fade_left, self._after_fade = self._fade_len, "pause"
+            self._paused = True
 
     def stop(self):
         """Fade out over 5 ms, then return to the start position of this playback."""
+        self._paused = False
         if self._playing:
             self._fade_left, self._after_fade = self._fade_len, "stop"
         else:
@@ -201,7 +218,7 @@ class Transport:
         while i < n and self._playing:
             region = self._region
             looping = self.loop and region is not None
-            seg_end = region.end if region is not None else len(self._play)
+            seg_end = region.end if looping else len(self._play)
             if self._pos >= seg_end:
                 if looping:
                     self._wrap()
