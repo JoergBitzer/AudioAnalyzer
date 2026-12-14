@@ -9,5 +9,4 @@ dist/
 .coverage
 htmlcov/
 testdateien/
-*.pdf
 .DS_Store
