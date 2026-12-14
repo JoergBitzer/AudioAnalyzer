@@ -1,0 +1,218 @@
+# AudioAnalyzer – Planung
+
+*Stand 2026-12-14, Version 1.0 in Vorbereitung*
+
+Der AudioAnalyzer ist ein freies Programm zum Ansehen und Anhören von Audiodateien: Wellenform, Spektrogramm, Blockspektrum, Pegelverlauf, Wiedergabe mit Schleife. Er wird parallel zur Vorlesung *Signalverarbeitung 2* entwickelt. In den Präsenzterminen arbeiten die Studierenden selbst damit, am eigenen Laptop und mit Kopfhörern.
+
+Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was Version 1.0 können muss und wie sie gebaut wird. Es wird im Repository weitergeführt; Änderungen stehen in der git-Historie.
+
+## 1 Ziele
+
+1. **Bild und Klang verbinden.** Was man im Spektrogramm sieht, hört man sofort, auch als Schleife über einen kurzen Bereich.
+2. **Nachvollziehbar rechnen.** Jede Anzeige ist mit wenigen Zeilen numpy/scipy berechnet. Die Rechenfunktionen sind lesbar und dienen den Studierenden als Referenz für ihre eigenen Notebook-Lösungen.
+3. **Einfach zu installieren** auf Linux, Windows und macOS, auch für Studierende ohne Python-Erfahrung.
+4. **Erweiterbar.** Neue Merkmale (aus späteren Vorlesungswochen oder von Studierenden) kommen als neue Spur dazu, ohne dass sich das Fenster ändert.
+
+**Kein Ziel:** ein Messprogramm nach Norm (Terz-/Oktavanalyse nach Norm, Kalibrierung, Übertragungsfunktion mit $H_1$/$H_2$). Das gehört in die Akustische Messtechnik.
+
+## 2 Getroffene Entscheidungen
+
+| Nr. | Entscheidung |
+|---|---|
+| D1 | Fenster: Übersicht der ganzen Datei oben, darunter ein senkrecht scrollbarer Stapel von Merkmalsspuren mit gemeinsamer Zeitachse (Abschnitt 3). |
+| D2 | Python mit PySide6 (Qt) und pyqtgraph; Rechnung mit numpy/scipy. Eine JUCE-Fassung wäre ein eigenes Projekt. |
+| D3 | Linux, Windows und macOS; „Öffnen mit …“ im Dateimanager auf allen drei. |
+| D4 | MP3 ist wichtig. Version 1.0 liest WAV, FLAC, OGG und MP3 über `soundfile`; ffmpeg kommt später. |
+| D5 | Alles öffentlich: GitHub, MIT-Lizenz, Issues für Fehlermeldungen. |
+| D6 | Spezielle Verfahren (z. B. GCC-PHAT) kommen erst in späteren Versionen. |
+| E4 | Version 1.0: Dateien bis 10 Minuten, höchstens Stereo. |
+| E10 | Kein Apple-Entwicklerkonto: Die macOS-Fassung ist nicht signiert (Gatekeeper-Hinweis in der Anleitung). |
+| E12 | Wiedergabe mit Schleife ist Teil von Version 1.0. |
+| E13 | Kanalwahl Mono/Seite in 1.0; Voreinstellungen „harte Schleife“ und „−12 dB“. |
+
+## 3 Fenster und Bedienung
+
+```
++------------------------------------------------------------+
+| [>/||] [Stop] [Schleife] Kanal: Stereo v  Pegel: -12 dB    |
+| 00:12,345 / 03:20,000   Bereich 00:10,000-00:14,000        |
++------------------------------------------------------------+
+| Übersicht: Wellenform der ganzen Datei                     |
+| [====sichtbarer Ausschnitt====]  (ziehen = verschieben)    |
++------------------------------------------------------------+
+| senkrecht scrollbarer Spurenbereich, gemeinsame Zeitachse  |
+| +--------------------------------------+-----------------+ |
+| | Spektrogramm (Ausschnitt, dB, plasma)| Blockspektrum   | |
+| +--------------------------------------+-----------------+ |
+| | Wellenform (Ausschnitt, Block mark.) | Kennwerte       | |
+| +--------------------------------------+-----------------+ |
+| | Gewählter Block (Zeitsignal, Fenster)|                 | |
+| +--------------------------------------+-----------------+ |
+| | RMS-Verlauf in dBFS                  |                 | |
+| +--------------------------------------+-----------------+ |
+| | ... weitere Merkmalsspuren (ab 1.1)                  ^ | |
+| +------------------------------------------------------v-+ |
++------------------------------------------------------------+
+```
+
+- Die **Transportleiste** oben steuert die Wiedergabe (Abschnitt 4).
+- Die **Übersicht** zeigt immer die ganze Datei; der sichtbare Ausschnitt ist ein verschiebbares Rechteck.
+- Im **Spurenbereich** teilen alle Spuren die Zeitachse des Ausschnitts. Das Blockspektrum steht rechts neben dem Spektrogramm, mit derselben Frequenzachse, um 90° gedreht. Die Spur „Gewählter Block“ hat eine eigene, kurze Zeitachse.
+- Die **Abspielmarke** läuft in Übersicht und allen Spuren mit; ein gewählter Bereich ist überall hell hinterlegt.
+
+| Aktion | Wirkung |
+|---|---|
+| Mausrad | Spurenbereich senkrecht scrollen |
+| Strg + Mausrad | Zoom in der Zeit um die Mausposition |
+| Umschalt + Mausrad, Ziehen in der Übersicht | Ausschnitt zeitlich verschieben |
+| Klick in eine Spur | Block wählen; „Gewählter Block“, „Blockspektrum“ und Kennwerte folgen |
+| Ziehen in einer Spur | Bereich wählen (für Wiedergabe und Schleife) |
+| Esc | Wiedergabe stoppen (Marke zurück zum Start); ohne Wiedergabe: Bereich aufheben |
+| Leertaste | Wiedergabe starten oder anhalten |
+| L | Schleife ein und aus |
+| B | gewählten Block (Länge $N$) als Bereich übernehmen |
+| Kontextmenü einer Spur | ein- und ausblenden, Höhe, Parameter (Blocklänge, Fenster, Überlappung) |
+
+**Lange Dateien:** Für Übersicht und Wellenform werden je Bildschirmpixel Minimum und Maximum vorberechnet. Das Spektrogramm des sichtbaren Ausschnitts wird in einem Nebenthread berechnet, damit die Oberfläche nicht blockiert.
+
+## 4 Wiedergabe und Schleife
+
+- **Abspielen, Anhalten, Stopp.** Start am gewählten Block oder am Anfang des gewählten Bereichs.
+- **Schleife:** Der Bereich wird ohne Lücke wiederholt; ein neu gewählter Bereich gilt ab dem nächsten Durchlauf. Die Bereichsgrenzen können auf das Blockraster einrasten.
+- **Übergang an der Schleifengrenze:** „hart“ (Voreinstellung) oder „Überblendung 5 ms“. Hart heißt: Man hört genau die periodische Fortsetzung des Bereichs, so wie die DFT sie annimmt.
+- **Kanalwahl:** Stereo, nur L, nur R, Mono $(L+R)/2$, Seite $(L-R)/2$.
+- **Lautstärke:** −40 dB bis 0 dB, Voreinstellung −12 dB. Keine Verstärkung über 0 dB. Nur beim Anhalten und Stoppen wird über 5 ms ausgeblendet.
+- **Abtastraten:** Unterstützt die Soundkarte die Rate der Datei nicht (z. B. 8 kHz), wird nur für die Wiedergabe mit `scipy.signal.resample_poly` umgerechnet; die Statusleiste zeigt das an. Alle Anzeigen rechnen mit den Originaldaten.
+- **Ansicht folgt:** schaltbar; der Ausschnitt scrollt mit der Abspielmarke mit.
+
+**Beispiele, die die Schleife hörbar macht:**
+
+| Schleife über … | Was man hört |
+|---|---|
+| 1-kHz-Sinus, genau 10 Perioden (10 ms) | durchgehenden Ton ohne Knacken |
+| 1-kHz-Sinus, 10,5 Perioden (10,5 ms) | Knacken mit 95,2 Hz: Sprung an der Grenze, Ursache des Leckeffekts |
+| einen Block mit $N = 1024$ bei $f_s = 48$ kHz | Brummen mit 46,875 Hz $= f_s/N = \Delta f$: die DFT sieht den Block als periodisch |
+| 50 ms Lüfter gegen 50 ms Sprache | Lüfter klingt fast unverändert, Sprache wird starr: Stationarität |
+
+## 5 Architektur
+
+### 5.1 Schichten
+
+| Schicht | Inhalt | Abhängigkeiten |
+|---|---|---|
+| `io` | `lade(datei) -> Audio` (Daten float32, $f_s$, Format, Ladeweg); später ein zweiter Weg über ffmpeg | soundfile |
+| `dsp` | reine Rechenfunktionen: STFT/Spektrogramm, Blockspektrum, RMS-Verlauf, Hüllkurve, später Kennwerte, Stereo, Welch | numpy, scipy |
+| `spuren` | eine Klasse je Merkmalsspur (Abschnitt 5.2) | dsp |
+| `wiedergabe` | Transportlogik (Position, Schleife, Überblendung, Kanalmatrix, Lautstärke) als reine Funktion; Ausgabegeräte `sounddevice` und Null-Gerät | numpy, sounddevice |
+| `gui` | Hauptfenster, Übersicht, Spurenbereich, Transportleiste | PySide6, pyqtgraph |
+
+`io`, `dsp` und die Transportlogik kommen ohne Qt aus und werden ohne Bildschirm und ohne Soundkarte mit pytest geprüft.
+
+### 5.2 Merkmalsspuren
+
+Jede Spur legt fest:
+
+- einen Namen;
+- ihre Parameter mit Voreinstellungen;
+- eine Rechenfunktion `berechne(x, fs, parameter)`, die eine Zeitreihe (Merkmal je Block) oder ein Bild (Zeit × Frequenz) liefert;
+- die Art der Darstellung (Kurve, Bild, Zeitsignal).
+
+Neue Spuren werden registriert und erscheinen im Spurenbereich. Studierende können eigene Spuren als Beitrag einreichen.
+
+### 5.3 Wiedergabe
+
+- Ausgabe über `sounddevice` (PortAudio). Die Rückruffunktion kopiert nur Ausschnitte aus dem geladenen float32-Feld (10 min Stereo bei 48 kHz: 230 MB), legt keinen Speicher neu an und wendet Kanalmatrix und Lautstärke an.
+- Puffergröße 2048 Abtastwerte (42,7 ms bei 48 kHz), damit die Spektrogramm-Rechnung im Nebenthread keine Aussetzer erzeugt. Aussetzer werden gezählt und angezeigt.
+- Die Abspielmarke wird mit 30 Bildern/s nachgeführt und an der von PortAudio gemeldeten Ausgabezeit ausgerichtet; die Latenz der Soundkarte ist damit ausgeglichen.
+- Ausweichweg ohne zusätzliches Paket: `QAudioSink` aus QtMultimedia.
+
+### 5.4 Geplante Ordnerstruktur
+
+```
+AudioAnalyzer/
+  planAA.md            diese Planung
+  README.md
+  LICENSE              MIT
+  pyproject.toml       Paket "audioanalyzer", Einstiegspunkt "audioanalyzer"
+  src/audioanalyzer/
+    __init__.py        __version__
+    __main__.py        Start: audioanalyzer [datei]
+    io.py
+    dsp/               spektrogramm.py, pegel.py, ...
+    spuren/            basis.py, spektrogramm.py, wellenform.py, block.py, rms.py
+    wiedergabe/        transport.py (reine Logik), geraete.py
+    gui/               hauptfenster.py, uebersicht.py, spurenbereich.py, transport.py
+  tests/               pytest, ohne Bildschirm und ohne Soundkarte
+  testdateien/         erzeugt von tests/erzeuge_testdateien.py (nicht im Repository)
+  packaging/           PyInstaller, .desktop-Datei, Inno Setup, Info.plist
+  .github/workflows/   Tests und Pakete für Linux, Windows, macOS
+```
+
+Bezeichner im Code: deutsch, passend zur Vorlesung (`lade`, `berechne`, `spuren`). Kommentare und Docstrings deutsch.
+
+## 6 Technik und Umgebung
+
+- **Python** ab 3.11; Pakete: PySide6, pyqtgraph, numpy, scipy, soundfile, sounddevice.
+- **Formate 1.0:** über `soundfile`/libsndfile WAV (16/24/32 bit, float), FLAC, OGG, MP3. Beim Lesen von MP3 gleicht libsndfile Encoder-Verzögerung und Auffüllung aus: Die Datei hat keinen Versatz gegenüber dem Original.
+- **ffmpeg (später):** über PyAV, dessen pip-Pakete die ffmpeg-Bibliotheken mitbringen. Lizenz vor der ersten Verteilung prüfen (LGPL-Bauweise erforderlich, sonst GPL).
+- **Linux:** PortAudio kommt aus der Distribution (`libportaudio2`) und wird ins PyInstaller-Paket eingebunden. Unter Windows und macOS bringen die pip-Pakete PortAudio mit.
+- **Versionierung:** MAJOR.MINOR.PATCH. Neue Funktion: zweite Stelle erhöhen, dritte auf null; Fehlerbehebung: dritte Stelle erhöhen.
+- **Paketname auf PyPI:** `audioanalyzer` ist frei (Stand 2026-12-14).
+
+## 7 Plattformen und Verteilung
+
+| Plattform | Paket | „Öffnen mit …“ |
+|---|---|---|
+| alle | `pip install audioanalyzer` | – |
+| Linux | PyInstaller-Paket (oder AppImage) mit `.desktop`-Datei | `MimeType` für WAV, FLAC, MP3, OGG; gilt für Thunar, Nautilus, Dolphin |
+| Windows | PyInstaller plus Installer (Inno Setup) | Dateizuordnung und „Öffnen mit“ über den Installer |
+| macOS | PyInstaller-`.app`, nicht signiert | `CFBundleDocumentTypes` in der `Info.plist`; Start beim ersten Mal über Rechtsklick → Öffnen |
+
+GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führt die Tests ohne Bildschirm aus (`QT_QPA_PLATFORM=offscreen`).
+
+## 8 Anforderungen an Version 1.0
+
+| Nr. | Anforderung | Abnahme |
+|---|---|---|
+| F1 | Laden über `lade()`: WAV (16/24/32 bit, float), FLAC, OGG, MP3; Mono und Stereo | Testdateien aller Formate öffnen sich; Abtastrate, Länge, Format und Ladeweg werden angezeigt |
+| F2 | Übersicht der ganzen Datei mit verschiebbarem Ausschnitt | Ausschnitt und Spuren bleiben synchron |
+| F3 | Spurenbereich, senkrecht scrollbar; Spuren ein- und ausblendbar | – |
+| F4 | Spur Spektrogramm (Blocklänge $N$, Fenster, Überlappung; dB, `plasma`) mit Blockspektrum rechts (dBFS, Frequenzachse linear oder logarithmisch) | 1-kHz-Sinus mit −6 dBFS: Linie bei 1 kHz, −6 dB in der Skalierung „Spektrum“; Werte gleich `scipy.signal.stft` |
+| F5 | Spur Wellenform (Ausschnitt) mit Markierung des gewählten Blocks | Sinus mit −6 dBFS hat den Spitzenwert 0,5 |
+| F6 | Spur Gewählter Block (Zeitsignal, optional mit Fenster) | Blockgrenzen gleich denen des Spektrogramms |
+| F7 | Spur RMS-Verlauf in dBFS (Blocklänge einstellbar; Konvention nach AES17 angegeben) | Sinus mit −6 dBFS: −6,0 dBFS nach AES17 bzw. −9,0 dB bezogen auf den Spitzenwert |
+| F8 | Zoom und Scrollen nach Abschnitt 3, flüssig | 10 min Stereo mit 48 kHz |
+| F9 | Drag & Drop; Aufruf `audioanalyzer datei` | – |
+| F10 | „Öffnen mit …“ auf allen drei Plattformen | Rechtsklick auf eine MP3-Datei in Thunar, Explorer und Finder |
+| F11 | Export der Ansicht als PNG | – |
+| F12 | Wiedergabe: Abspielen, Anhalten, Stopp; Start am gewählten Block oder Bereichsanfang; mitlaufende Abspielmarke | Impulsfolge mit 1 Hz: Klick und Durchgang der Marke stimmen auf etwa 30 ms überein |
+| F13 | Schleife über einen Bereich, lückenlos; Übergang hart oder 5 ms Überblendung; Taste B | Null-Gerät: Ausgabe gleich `np.tile(bereich, ...)`, Abtastwert für Abtastwert; 1-kHz-Sinus über 10 Perioden ohne, über 10,5 Perioden mit Sprung |
+| F14 | Kanalwahl Stereo/L/R/Mono/Seite; Lautstärke −40…0 dB, Voreinstellung −12 dB | Datei mit $L = R$: Seite exakt null; bei 0 dB Ausgabe gleich Datei |
+| F15 | Wiedergabe beliebiger Abtastraten, bei Bedarf mit Umrechnung | 1-kHz-Sinus in einer 8-kHz-Datei: im Null-Gerät bei 48 kHz Linie bei 1 kHz, Spiegel bei 7 kHz unter −60 dB (Prüfrechnung: −72 dB) |
+
+## 9 Versionsplan
+
+| Version | Inhalt | Bezug zur Vorlesung |
+|---|---|---|
+| 1.0 | F1–F15 | vor Semesterbeginn |
+| 1.1 | Kennwerte (Spitzenwert, RMS, Crest-Faktor, DC, Clipping, genutzte Bits), Spur Histogramm | Woche 1 (Digitalisierung) |
+| 1.2 | Spur Stereo: Korrelationsgrad über der Zeit, Laufzeitversatz (KKF), Polarität; Goniometer | Woche 2 (Korrelation) |
+| 1.3 | Gemitteltes Spektrum (Welch) in dBFS und dBFS/Hz, Rauschboden | Wochen 3–4 (LDS, Schätzung) |
+| später | ffmpeg-Weg, längere Dateien, Mehrkanal; Terz/Oktave, Lautheit, GCC-PHAT, Grundfrequenz | nach Klärung |
+
+## 10 Arbeitsplan bis 1.0
+
+1. **Gerüst:** `pyproject.toml`, Paketstruktur, `__version__`, pytest, GitHub Actions mit Tests auf drei Plattformen.
+2. **Kern ohne Oberfläche:** `lade()`, Testdateien-Generator, Spektrogramm, Blockspektrum, RMS-Verlauf, Hüllkurve; Abnahmetests zu F1, F4–F7.
+3. **Transportlogik** mit Null-Gerät; Tests zu F13–F15.
+4. **Oberfläche:** Hauptfenster, Übersicht, Spurenbereich, Bedienung nach Abschnitt 3; Tests offscreen.
+5. **Wiedergabe in der Oberfläche:** `sounddevice`, Abspielmarke, Transportleiste (F12).
+6. **Leistung:** 10 min Stereo (F8).
+7. **Verteilung:** PyInstaller-Pakete, „Öffnen mit …“, Installer (F9, F10); Export (F11).
+8. **Version 1.0.0:** Anleitung für Studierende, Release auf GitHub.
+
+## 11 Offene Fragen
+
+1. **Sprache im Repository:** Oberfläche, Code und Dokumentation deutsch (Vorschlag), oder Oberfläche zweisprachig für spätere Nutzung außerhalb der Vorlesung?
+2. **Copyright-Zeile in der LICENSE:** zurzeit „AudioAnalyzer contributors“. Soll dort Ihr Name oder die Hochschule stehen?
+3. **Python-Mindestversion:** 3.11 (Vorschlag) oder neuer?
