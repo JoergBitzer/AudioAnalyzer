@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "audioanalyzer"
+dynamic = ["version"]
+description = "View and listen to audio files: waveform, spectrogram, block spectrum, level, looped playback"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Joerg Bitzer, Jade University of Applied Sciences" }]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.12",
+    "soundfile>=0.13",
+    "sounddevice>=0.5",
+    "PySide6>=6.7",
+    "pyqtgraph>=0.13.7",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: Analysis",
+    "Intended Audience :: Education",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-qt>=4.4"]
+
+[project.scripts]
+audioanalyzer = "audioanalyzer.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/JoergBitzer/AudioAnalyzer"
+
+[tool.setuptools.dynamic]
+version = { attr = "audioanalyzer.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"audioanalyzer.i18n" = ["translations/*.qm", "translations/*.ts"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+qt_api = "pyside6"

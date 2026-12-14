@@ -1,0 +1,19 @@
+import numpy as np
+import pytest
+import soundfile as sf
+
+
+def sine(f0, fs, seconds, peak=0.5, channels=1, phase=0.0):
+    k = np.arange(int(round(seconds * fs)))
+    x = peak * np.sin(2 * np.pi * f0 * k / fs + phase)
+    return np.repeat(x[:, None], channels, axis=1) if channels > 1 else x
+
+
+@pytest.fixture
+def write(tmp_path):
+    """write(name, data, fs, subtype=None) -> path of a test file in a temporary folder."""
+    def _write(name, data, fs, subtype=None):
+        path = tmp_path / name
+        sf.write(str(path), data, fs, subtype=subtype)
+        return path
+    return _write

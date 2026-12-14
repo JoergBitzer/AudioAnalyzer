@@ -93,7 +93,7 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 | Schleife über … | Was man hört |
 |---|---|
 | 1-kHz-Sinus, genau 10 Perioden (10 ms) | durchgehenden Ton ohne Knacken |
-| 1-kHz-Sinus, 10,5 Perioden (10,5 ms) | Knacken mit 95,2 Hz: Sprung an der Grenze, Ursache des Leckeffekts |
+| 1-kHz-Sinus, 10,5 Perioden (10,5 ms), Bereich beginnt im Maximum | Knacken mit 95,2 Hz: Sprung von +A nach −A an der Grenze, Ursache des Leckeffekts. Beginnt der Bereich im Nulldurchgang, entsteht nur ein Knick (leiseres Knacken). |
 | einen Block mit $N = 1024$ bei $f_s = 48$ kHz | Brummen mit 46,875 Hz $= f_s/N = \Delta f$: die DFT sieht den Block als periodisch |
 | 50 ms Lüfter gegen 50 ms Sprache | Lüfter klingt fast unverändert, Sprache wird starr: Stationarität |
 
