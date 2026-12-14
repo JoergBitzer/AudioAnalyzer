@@ -120,16 +120,62 @@ class TimePlot(pg.PlotWidget):
             self.playhead.show()
 
 
+FULL_SCALE = 1.05          # default amplitude range ±1.05 (full scale plus a margin)
+MIN_AMPLITUDE = 1e-5       # deepest amplitude zoom, about -100 dBFS
+
+
+def is_amplitude_zoom(ev) -> bool:
+    """Ctrl + Shift + wheel zooms the amplitude axis of all waveform displays."""
+    m = ev.modifiers()
+    return bool(m & Qt.KeyboardModifier.ControlModifier) and bool(m & Qt.KeyboardModifier.ShiftModifier)
+
+
+def zoom_amplitude(plot: pg.PlotWidget, steps: float):
+    """Symmetric zoom of the amplitude axis around 0."""
+    lo, hi = plot.getPlotItem().vb.viewRange()[1]
+    half = float(np.clip(max(abs(lo), abs(hi)) * 0.8 ** steps, MIN_AMPLITUDE, FULL_SCALE))
+    plot.setYRange(-half, half, padding=0)
+
+
+def scroll_by_wheel(scroll: QScrollArea | None, steps: float):
+    if scroll is not None:
+        bar = scroll.verticalScrollBar()
+        bar.setValue(bar.value() - int(steps * bar.singleStep() * 3))
+
+
+class AmplitudeWheel(QObject):
+    """Wheel handling for plots without a time axis (selected block): Ctrl+Shift zooms the amplitude,
+    the plain wheel scrolls the track area."""
+
+    def __init__(self, plot: pg.PlotWidget, scroll: QScrollArea | None):
+        super().__init__(plot)
+        self.plot, self.scroll = plot, scroll
+        plot.viewport().installEventFilter(self)
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.Type.Wheel:
+            d = ev.angleDelta()
+            steps = (d.y() or d.x()) / 120.0
+            if is_amplitude_zoom(ev):
+                zoom_amplitude(self.plot, steps)
+            elif not ev.modifiers():
+                scroll_by_wheel(self.scroll, steps)
+            return True
+        return False
+
+
 class TimeInteraction(QObject):
     """Wheel and mouse handling for a time plot (installed on its viewport)."""
 
     DRAG_PIXELS = 4
 
-    def __init__(self, plot: TimePlot, scroll: QScrollArea | None, axis_wheel=None):
-        """``axis_wheel(steps, modifiers, y_view)`` handles the wheel over the left axis (e.g. frequency zoom)."""
+    def __init__(self, plot: TimePlot, scroll: QScrollArea | None, axis_wheel=None, amplitude_zoom=False):
+        """``axis_wheel(steps, modifiers, y_view)`` handles the wheel over the left axis (e.g. frequency zoom);
+        ``amplitude_zoom``: Ctrl + Shift + wheel zooms the y axis (waveform displays)."""
         super().__init__(plot)
         self.plot, self.scroll, self.state = plot, scroll, plot.state
         self.axis_wheel = axis_wheel
+        self.amplitude_zoom = amplitude_zoom
         self._press = None
         self._dragging = False
         plot.viewport().installEventFilter(self)
@@ -142,16 +188,17 @@ class TimeInteraction(QObject):
             d = ev.angleDelta()
             steps = (d.y() or d.x()) / 120.0
             mods = ev.modifiers()
-            if self.axis_wheel is not None and ev.position().x() < self.plot.getAxis("left").width():
+            if self.amplitude_zoom and is_amplitude_zoom(ev):
+                zoom_amplitude(self.plot, steps)
+            elif self.axis_wheel is not None and ev.position().x() < self.plot.getAxis("left").width():
                 y = self.plot.getPlotItem().vb.mapSceneToView(self.plot.mapToScene(ev.position().toPoint())).y()
                 self.axis_wheel(steps, mods, y)
             elif mods & Qt.KeyboardModifier.ControlModifier:
                 self.state.zoom(0.8 ** steps, self.plot.time_at(ev.position()))
             elif mods & Qt.KeyboardModifier.ShiftModifier:
                 self.state.pan(-0.1 * steps)
-            elif self.scroll is not None:
-                bar = self.scroll.verticalScrollBar()
-                bar.setValue(bar.value() - int(steps * bar.singleStep() * 3))
+            else:
+                scroll_by_wheel(self.scroll, steps)
             return True
         if t == QEvent.Type.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton:
             self._press = (ev.position(), self.plot.time_at(ev.position()),
@@ -664,18 +711,22 @@ class WaveformRow(TrackRow):
         self.plot = TimePlot(state)
         self.plot.setLabel("left", self.tr("Amplitude"))
         self.plot.getAxis("left").enableAutoSIPrefix(False)
-        self.plot.setYRange(-1.05, 1.05, padding=0)
+        self.plot.setYRange(-FULL_SCALE, FULL_SCALE, padding=0)
         self.curves = []
         self.info = QLabel()
         self.info.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.info.setWordWrap(True)
         self.info.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         super().__init__(self.tr("Waveform"), self.plot, self.info, 190)
-        TimeInteraction(self.plot, scroll)
+        TimeInteraction(self.plot, scroll, amplitude_zoom=True)
         state.audio_changed.connect(self._on_audio)
         state.view_changed.connect(lambda s, e: self.refresh())
         state.block_changed.connect(lambda i: self._update_info())
         state.params_changed.connect(self._update_info)
+
+    def fill_menu(self, menu: QMenu):
+        menu.addAction(self.tr("Amplitude: full scale (Ctrl + Shift + wheel zooms)"),
+                       lambda: self.plot.setYRange(-FULL_SCALE, FULL_SCALE, padding=0))
 
     def _on_audio(self):
         for c in self.curves:
@@ -729,7 +780,7 @@ def fmt_num(x: float, decimals: int) -> str:
 
 # ---------------------------------------------------------------------------------------------- selected block
 class BlockRow(TrackRow):
-    def __init__(self, state: ViewState):
+    def __init__(self, state: ViewState, scroll=None):
         self.state = state
         self.plot = _plain_plot()
         self.plot.setLabel("bottom", self.tr("Time in the block"), units="s")
@@ -739,6 +790,7 @@ class BlockRow(TrackRow):
         self.win_curve = self.plot.plot(pen=pg.mkPen((120, 120, 120), width=1, style=Qt.PenStyle.DashLine))
         self.windowed = False
         super().__init__(self.tr("Selected block"), self.plot, None, 190)
+        AmplitudeWheel(self.plot, scroll)
         state.block_changed.connect(lambda i: self.refresh())
         state.params_changed.connect(self.refresh)
 
@@ -767,6 +819,8 @@ class BlockRow(TrackRow):
                            + (self.tr("multiplied by the window") if self.windowed else self.tr("without window")))
 
     def fill_menu(self, menu: QMenu):
+        menu.addAction(self.tr("Amplitude: automatic (Ctrl + Shift + wheel zooms)"),
+                       lambda: self.plot.enableAutoRange(axis="y"))
         a = menu.addAction(self.tr("Multiply by the window"))
         a.setCheckable(True)
         a.setChecked(self.windowed)
@@ -833,6 +887,7 @@ class Overview(QWidget):
         self.state = state
         self.plot = _plain_plot()
         self.plot.setYRange(-1.12, 1.12, padding=0)
+        self.plot.getPlotItem().vb.sigYRangeChanged.connect(lambda _vb, r: self._place_hints())
         self.plot.getAxis("left").setStyle(showValues=False)
         self.plot.getAxis("left").setWidth(62)
         self.plot.showGrid(x=True, y=False)
@@ -895,8 +950,12 @@ class Overview(QWidget):
                                               pen=pg.mkPen(CHANNEL_COLOURS[i], width=1)))
         self.plot.setXRange(0, st.duration, padding=0)
         self.view_item.setBounds((0, st.duration))
-        self.hint_view.setPos(0, 1.12)
-        self.hint_block.setPos(0, -1.12)
+        self._place_hints()
+
+    def _place_hints(self):
+        lo, hi = self.plot.getPlotItem().vb.viewRange()[1]
+        self.hint_view.setPos(0, hi)
+        self.hint_block.setPos(0, lo)
 
     def _on_view(self, s, e):
         self._updating = True
@@ -937,7 +996,11 @@ class Overview(QWidget):
         if t == QEvent.Type.Wheel:
             d = ev.angleDelta()
             steps = (d.y() or d.x()) / 120.0
-            if ev.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            if is_amplitude_zoom(ev):
+                lo, hi = self.plot.getPlotItem().vb.viewRange()[1]
+                half = float(np.clip(hi * 0.8 ** steps, MIN_AMPLITUDE, 1.12))
+                self.plot.setYRange(-half, half, padding=0)
+            elif ev.modifiers() & Qt.KeyboardModifier.ShiftModifier:
                 st.pan(-0.1 * steps)
             else:
                 st.zoom(0.8 ** steps, self._map(ev.position()).x())

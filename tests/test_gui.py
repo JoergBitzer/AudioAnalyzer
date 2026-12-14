@@ -326,3 +326,21 @@ def test_space_toggles_play_whatever_has_the_focus(win, qtbot, monkeypatch):
         qtbot.keyClick(wid, Qt.Key.Key_Space)
     assert len(calls) == 7
     assert row.btn_block.isChecked() and not win.chk_crossfade.isChecked()   # Space did not click them
+
+
+@pytest.mark.parametrize("key", ["waveform", "block", "overview"])
+def test_ctrl_shift_wheel_zooms_amplitude(win, key):
+    plot = win.overview.plot if key == "overview" else win.rows[key].plot
+    view_before = win.state.view
+    lo, hi = plot.getPlotItem().vb.viewRange()[1]
+    both = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+    wheel(plot.viewport(), 3, both)
+    lo2, hi2 = plot.getPlotItem().vb.viewRange()[1]
+    assert hi2 == pytest.approx(max(abs(lo), abs(hi)) * 0.8 ** 3, rel=1e-3) and lo2 == pytest.approx(-hi2)
+    assert win.state.view == view_before            # time axis unchanged
+    for _ in range(200):
+        wheel(plot.viewport(), 3, both)
+    assert plot.getPlotItem().vb.viewRange()[1][1] == pytest.approx(1e-5, rel=1e-3)
+    for _ in range(200):
+        wheel(plot.viewport(), -3, both)
+    assert plot.getPlotItem().vb.viewRange()[1][1] <= 1.12 + 1e-9

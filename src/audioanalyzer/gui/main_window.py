@@ -47,7 +47,7 @@ class MainWindow(QMainWindow):
         self.track_layout = QVBoxLayout(inner)
         self.track_layout.setContentsMargins(0, 0, 0, 0)
         self.rows = {"spectrogram": SpectrogramRow(self.state, self.scroll),
-                     "block": BlockRow(self.state),          # belongs to the spectrogram: directly below it
+                     "block": BlockRow(self.state, self.scroll),          # belongs to the spectrogram: directly below it
                      "waveform": WaveformRow(self.state, self.scroll),
                      "rms": RmsRow(self.state, self.scroll)}
         self.rows["spectrogram"].block_row_toggled.connect(lambda on: self._set_track_visible("block", on))
