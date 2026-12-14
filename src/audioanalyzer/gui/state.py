@@ -109,6 +109,16 @@ class ViewState(QObject):
         self.block = index
         self.block_changed.emit(index)
 
+    def step_block(self, delta: int):
+        """Next/previous block; the view moves along if the block leaves it."""
+        self.set_block(self.block + delta)
+        b0, b1 = self.block_range_s()
+        s, e = self.view
+        if b0 < s:
+            self.set_view(b0, b0 + (e - s))
+        elif b1 > e:
+            self.set_view(b1 - (e - s), b1)
+
     def set_block_at(self, t: float):
         from ..dsp.spectrogram import block_index_at
         self.set_block(block_index_at(int(round(t * self.fs)), self.stft))

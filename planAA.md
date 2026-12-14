@@ -63,7 +63,8 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
     - **obere Hälfte** (Werte über null): die Ansicht. Das blaue Rechteck verschieben oder an den Kanten ziehen (Zoom); Klick daneben zentriert die Ansicht; Mausrad zoomt.
     - **untere Hälfte** (Werte unter null): Block und Bereich. Klick wählt den Block (die Ansicht folgt, falls nötig), Ziehen wählt den Bereich für die Schleife.
 - Der **Cursor** (orange gestrichelt, in Übersicht und allen Spuren) ist der Startpunkt der Wiedergabe. Umschalt + Klick (in einer Spur oder der Übersicht) setzt ihn. Tasten: 1 = Anfang der Datei, 2 = Anfang des Bereichs (gelb), 3 = Anfang der Ansicht, 4 = Anfang des gewählten Blocks.
-- Die **Spektrogramm-Spur** hat ihre Bedienelemente in der Kopfzeile: Blocklänge $N$, Fenster, Überlappung; Frequenzachse linear oder logarithmisch; Frequenzbereich (Felder in Hz, Mausrad über der Frequenzachse oder dem Blockspektrum zoomt, Umschalt + Mausrad verschiebt, ↺ = ganzer Bereich); Farbbereich in dB. Rechts daneben steht die **Farbskala** auf einer festen dB-Achse mit zwei Griffen für den untersten und den obersten Farbwert (Ziehen in der Mitte verschiebt beide). Das **Blockspektrum** folgt dem Farbbereich (Pegelachse) und der Frequenzachse (linear/log, Zoom).
+- Die **Spektrogramm-Spur** hat ihre Bedienelemente in der Kopfzeile: Blocklänge $N$, Fenster, Überlappung; Frequenzachse linear oder logarithmisch; Frequenzbereich (Felder in Hz, Mausrad über der Frequenzachse oder dem Blockspektrum zoomt, Umschalt + Mausrad verschiebt, ↺ = ganzer Bereich); Farbbereich in dB. Rechts daneben steht die **Farbskala** auf einer festen dB-Achse mit zwei Griffen für den untersten und den obersten Farbwert (Ziehen in der Mitte verschiebt beide). Das **Blockspektrum** folgt dem Farbbereich (Pegelachse) und der Frequenzachse (linear/log, Zoom). Zwei kleine Schalter in der Kopfzeile blenden die Spur „Gewählter Block“ und das Blockspektrum ein und aus.
+- **Reihenfolge der Spuren:** Spektrogramm, gewählter Block (gehört zum Spektrogramm), Wellenform, RMS-Verlauf.
 - Im **Spurenbereich** teilen alle Spuren die Zeitachse des Ausschnitts. Das Blockspektrum steht rechts neben dem Spektrogramm, mit derselben Frequenzachse, um 90° gedreht. Die Spur „Gewählter Block“ hat eine eigene, kurze Zeitachse.
 - Die **Abspielmarke** läuft in Übersicht und allen Spuren mit; ein gewählter Bereich ist überall hell hinterlegt.
 
@@ -76,6 +77,7 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 | Umschalt + Klick | Cursor setzen |
 | 1, 2, 3, 4 | Cursor an den Anfang der Datei / des Bereichs / der Ansicht / des Blocks |
 | Mausrad über Frequenzachse oder Blockspektrum | Frequenz zoomen (Umschalt: verschieben) |
+| ← / → | vorheriger / nächster Block (die Ansicht läuft mit) |
 | Klick in eine Spur | Block wählen; „Gewählter Block“, „Blockspektrum“ und Kennwerte folgen |
 | Ziehen in einer Spur | Bereich wählen (für Wiedergabe und Schleife) |
 | Esc | Wiedergabe stoppen, zurück zum Cursor; ohne Wiedergabe: Bereich aufheben |

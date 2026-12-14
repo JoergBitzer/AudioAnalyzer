@@ -324,6 +324,7 @@ def _small_spin(lo, hi, decimals, suffix, step) -> QDoubleSpinBox:
 
 
 class SpectrogramRow(TrackRow):
+    block_row_toggled = Signal(bool)     # button "selected block" in the header
     """Spectrogram, colour bar with two handles (dB range) and the block spectrum, which follows the dB range
     and the frequency axis (linear or logarithmic, zoomable)."""
 
@@ -401,7 +402,9 @@ class SpectrogramRow(TrackRow):
         self.btn_db_reset = QToolButton()
         self.lbl_f = QLabel()
         self.lbl_db = QLabel()
-        for w in (self.cmb_n, self.cmb_win, self.cmb_ov, QLabel("  "), self.cmb_axis, self.lbl_f, self.spin_f_lo,
+        self.btn_block = QToolButton(checkable=True, checked=True)
+        self.btn_spectrum = QToolButton(checkable=True, checked=True)
+        for w in (self.btn_block, self.btn_spectrum, QLabel("  "), self.cmb_n, self.cmb_win, self.cmb_ov, QLabel("  "), self.cmb_axis, self.lbl_f, self.spin_f_lo,
                   QLabel("–"), self.spin_f_hi, self.btn_f_reset, QLabel("  "), self.lbl_db, self.spin_db_lo,
                   QLabel("–"), self.spin_db_hi, self.btn_db_reset):
             h.addWidget(w)
@@ -416,7 +419,15 @@ class SpectrogramRow(TrackRow):
         self.spin_db_lo.valueChanged.connect(lambda v: self.set_levels(v, self.colorbar.levels()[1]))
         self.spin_db_hi.valueChanged.connect(lambda v: self.set_levels(self.colorbar.levels()[0], v))
         self.btn_db_reset.clicked.connect(lambda: self.set_levels(*LEVEL_RANGE))
+        self.btn_block.toggled.connect(self.block_row_toggled.emit)
+        self.btn_spectrum.toggled.connect(self.set_block_spectrum_visible)
         self._sync_level_controls()
+
+    def set_block_spectrum_visible(self, on: bool):
+        """Show or hide the block spectrum; its space stays reserved so that the time axes stay aligned."""
+        self.side_plot.setVisible(on)
+        if self.btn_spectrum.isChecked() != on:
+            self.btn_spectrum.setChecked(on)
 
     def _set_stft(self):
         self.state.set_stft(StftParams(self.cmb_n.currentData(), self.cmb_win.currentData(), self.cmb_ov.currentData()))
@@ -461,6 +472,10 @@ class SpectrogramRow(TrackRow):
         self.cmb_axis.setItemText(1, self.tr("logarithmic"))
         self.cmb_axis.setToolTip(self.tr("Frequency axis"))
         self.lbl_f.setText(self.tr("f:"))
+        self.btn_block.setText(self.tr("Block"))
+        self.btn_block.setToolTip(self.tr("Show or hide the track \u201cselected block\u201d"))
+        self.btn_spectrum.setText(self.tr("Spectrum"))
+        self.btn_spectrum.setToolTip(self.tr("Show or hide the block spectrum"))
         self.lbl_db.setText(self.tr("Colours:"))
         self.btn_f_reset.setText("↺")
         self.btn_f_reset.setToolTip(self.tr("Whole frequency range"))

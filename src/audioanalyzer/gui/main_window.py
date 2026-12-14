@@ -47,9 +47,10 @@ class MainWindow(QMainWindow):
         self.track_layout = QVBoxLayout(inner)
         self.track_layout.setContentsMargins(0, 0, 0, 0)
         self.rows = {"spectrogram": SpectrogramRow(self.state, self.scroll),
+                     "block": BlockRow(self.state),          # belongs to the spectrogram: directly below it
                      "waveform": WaveformRow(self.state, self.scroll),
-                     "block": BlockRow(self.state),
                      "rms": RmsRow(self.state, self.scroll)}
+        self.rows["spectrogram"].block_row_toggled.connect(lambda on: self._set_track_visible("block", on))
         for key, row in self.rows.items():
             self.track_layout.addWidget(row)
             row.hide_requested.connect(lambda k=key: self._set_track_visible(k, False))
@@ -150,6 +151,10 @@ class MainWindow(QMainWindow):
             self.channel_actions[ch] = a
         self.act_zoom_all = self.menu_view.addAction("", lambda: self.state.set_view(0, self.state.duration),
                                                      QKeySequence(Qt.Key.Key_Home))
+        self.act_prev_block = self.menu_view.addAction("", lambda: self.state.step_block(-1),
+                                                       QKeySequence(Qt.Key.Key_Left))
+        self.act_next_block = self.menu_view.addAction("", lambda: self.state.step_block(+1),
+                                                       QKeySequence(Qt.Key.Key_Right))
         self.menu_cursor = self.menu_view.addMenu("")
         self.act_cur_file = self.menu_cursor.addAction("", self.state.cursor_to_file_start, QKeySequence(Qt.Key.Key_1))
         self.act_cur_region = self.menu_cursor.addAction("", self.state.cursor_to_region_start,
@@ -177,6 +182,8 @@ class MainWindow(QMainWindow):
         self.act_stop.setText(self.tr("Stop, back to the cursor (Esc); when stopped: clear the region"))
         self.act_loop.setText(self.tr("Loop the region (L)"))
         self.act_block_region.setText(self.tr("Selected block as region (B)"))
+        self.act_prev_block.setText(self.tr("Previous block (←)"))
+        self.act_next_block.setText(self.tr("Next block (→)"))
         self.menu_cursor.setTitle(self.tr("Cursor (playback start)"))
         self.act_cur_file.setText(self.tr("To the start of the file (1)"))
         self.act_cur_region.setText(self.tr("To the start of the region (2)"))
@@ -289,6 +296,9 @@ class MainWindow(QMainWindow):
         a = self.track_actions[key]
         if a.isChecked() != on:
             a.setChecked(on)
+        btn = self.rows["spectrogram"].btn_block
+        if key == "block" and btn.isChecked() != on:
+            btn.setChecked(on)
 
     # ------------------------------------------------------------------ playback
     def _ensure_output(self) -> bool:

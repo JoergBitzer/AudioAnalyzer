@@ -281,3 +281,35 @@ def test_stft_controls_in_header(win):
     assert win.state.stft.block_len == 4096
     win.state.set_stft(type(win.state.stft)(1024, "hamming", 0.5))
     assert row.cmb_n.currentData() == 1024 and row.cmb_win.currentData() == "hamming" and row.cmb_ov.currentData() == 0.5
+
+
+def test_block_track_below_spectrogram_and_header_buttons(win):
+    lay = win.track_layout
+    order = [lay.itemAt(i).widget() for i in range(4)]
+    assert order == [win.rows["spectrogram"], win.rows["block"], win.rows["waveform"], win.rows["rms"]]
+    row = win.rows["spectrogram"]
+    row.btn_block.setChecked(False)
+    assert not win.rows["block"].isVisible() and not win.track_actions["block"].isChecked()
+    win.track_actions["block"].setChecked(True)
+    assert win.rows["block"].isVisible() and row.btn_block.isChecked()
+    row.btn_spectrum.setChecked(False)
+    assert not row.side_plot.isVisible() and row.side.isVisible()     # space stays: axes stay aligned
+    row.btn_spectrum.setChecked(True)
+    assert row.side_plot.isVisible()
+
+
+def test_arrow_keys_step_blocks_and_view_follows(win, qtbot):
+    st = win.state
+    st.set_view(1.0, 1.2)
+    st.set_block_at(1.1)
+    b = st.block
+    qtbot.keyClick(win, Qt.Key.Key_Right)
+    assert st.block == b + 1
+    qtbot.keyClick(win, Qt.Key.Key_Left)
+    qtbot.keyClick(win, Qt.Key.Key_Left)
+    assert st.block == b - 1
+    for _ in range(30):
+        qtbot.keyClick(win, Qt.Key.Key_Right)
+    b0, b1 = st.block_range_s()
+    s, e = st.view
+    assert s <= b0 and b1 <= e + 1e-9 and e - s == pytest.approx(0.2)
