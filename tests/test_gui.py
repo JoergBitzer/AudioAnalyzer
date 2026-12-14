@@ -313,3 +313,16 @@ def test_arrow_keys_step_blocks_and_view_follows(win, qtbot):
     b0, b1 = st.block_range_s()
     s, e = st.view
     assert s <= b0 and b1 <= e + 1e-9 and e - s == pytest.approx(0.2)
+
+
+def test_space_toggles_play_whatever_has_the_focus(win, qtbot, monkeypatch):
+    monkeypatch.setattr(QApplication, "activeWindow", staticmethod(lambda: win))
+    row = win.rows["spectrogram"]
+    calls = []
+    monkeypatch.setattr(win, "toggle_play", lambda: calls.append(1))
+    for wid in (row.spin_f_lo, row.spin_db_hi, row.cmb_n, row.btn_block, win.chk_crossfade, win.sld_gain,
+                win.rows["waveform"].plot):
+        wid.setFocus()
+        qtbot.keyClick(wid, Qt.Key.Key_Space)
+    assert len(calls) == 7
+    assert row.btn_block.isChecked() and not win.chk_crossfade.isChecked()   # Space did not click them

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QSettings, QSize, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QEvent, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QLabel, QMainWindow, QMessageBox, QScrollArea,
                                QSlider, QToolBar, QVBoxLayout, QWidget)
@@ -91,9 +91,9 @@ class MainWindow(QMainWindow):
             tb.addAction(a)
         tb.addSeparator()
         tb.addAction(self.act_block_region)
-        self.act_toggle = QAction(self, shortcut=QKeySequence(Qt.Key.Key_Space))   # Space: play or pause
-        self.act_toggle.triggered.connect(self.toggle_play)
-        self.addAction(self.act_toggle)
+        # Space = play/pause everywhere in the window. Not a QAction shortcut: a focused spin box, check box or
+        # button would take the key first. An application event filter sees it before any widget.
+        QApplication.instance().installEventFilter(self)
         self.chk_crossfade = QCheckBox()
         self.chk_crossfade.toggled.connect(self._on_transition)
         tb.addWidget(self.chk_crossfade)
@@ -451,7 +451,17 @@ class MainWindow(QMainWindow):
             "<a href='https://github.com/JoergBitzer/AudioAnalyzer'>github.com/JoergBitzer/AudioAnalyzer</a>")
             .format(v=__version__))
 
+    def eventFilter(self, obj, ev):
+        if (ev.type() == QEvent.Type.KeyPress and ev.key() == Qt.Key.Key_Space
+                and ev.modifiers() == Qt.KeyboardModifier.NoModifier
+                and QApplication.activeWindow() is self):
+            if not ev.isAutoRepeat():
+                self.toggle_play()
+            return True
+        return super().eventFilter(obj, ev)
+
     def closeEvent(self, ev):
+        QApplication.instance().removeEventFilter(self)
         self._close_output()
         super().closeEvent(ev)
 
