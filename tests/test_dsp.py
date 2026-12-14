@@ -89,3 +89,13 @@ def test_f7_rms_conventions():
     assert np.allclose(lv - lp, 10 * np.log10(2), atol=1e-9)
     with pytest.raises(ValueError):
         rms_track(x, FS, 4800, convention="other")
+
+
+def test_spectrogram_blocks_subset_matches_full():
+    from audioanalyzer.dsp.spectrogram import spectrogram_blocks
+    p = StftParams(block_len=256, overlap=0.5)
+    x = np.random.default_rng(5).normal(0, 0.1, 5000)
+    _, t_all, l_all = spectrogram(x, FS, p)
+    idx = np.array([0, 3, 7, 10_000])           # the last one does not exist and is dropped
+    _, t, lv = spectrogram_blocks(x, FS, p, idx)
+    assert np.allclose(t, t_all[[0, 3, 7]]) and np.allclose(lv, l_all[[0, 3, 7]])

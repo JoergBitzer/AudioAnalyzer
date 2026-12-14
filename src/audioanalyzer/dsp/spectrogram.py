@@ -102,3 +102,22 @@ def block_samples(x: np.ndarray, params: StftParams, block: int, windowed: bool 
     if len(seg) < params.block_len:
         raise IndexError(f"block {block} does not exist")
     return seg * window(params.window, params.block_len) if windowed else seg
+
+
+def spectrogram_blocks(x: np.ndarray, fs: float, params: StftParams, blocks: np.ndarray):
+    """Spectrogram for selected block indices only (e.g. every m-th block for an overview display).
+
+    Returns (f in Hz, block centre times in s, level in dBFS with shape (len(blocks), frequencies)).
+    """
+    x = np.asarray(x, dtype=np.float64)
+    n = params.block_len
+    blocks = np.asarray(blocks, dtype=np.int64)
+    blocks = blocks[(blocks >= 0) & (blocks < n_blocks_total(len(x), params))]
+    starts = blocks * params.hop
+    f = np.fft.rfftfreq(n, 1.0 / fs)
+    if len(starts) == 0:
+        return f, np.zeros(0), np.zeros((0, n // 2 + 1))
+    w = window(params.window, n)
+    frames = np.lib.stride_tricks.sliding_window_view(x, n)[starts]
+    spec = np.fft.rfft(frames * w, axis=-1) / np.sum(w)
+    return f, (starts + n / 2) / fs, _to_dbfs(spec, n)

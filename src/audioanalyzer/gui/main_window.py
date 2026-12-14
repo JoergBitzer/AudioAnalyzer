@@ -1,0 +1,405 @@
+"""Main window: transport bar, overview, scrollable track area, menus, drag and drop, playback."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QCoreApplication, QSettings, Qt, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QLabel, QMainWindow, QMessageBox, QScrollArea,
+                               QSlider, QToolBar, QVBoxLayout, QWidget)
+
+from .. import __version__, i18n
+from ..audio_io import AudioLoadError, LoadErrorKind, load
+from ..playback import ChannelMode, LoopTransition
+from ..playback.transport import GAIN_DEFAULT_DB, GAIN_MAX_DB, GAIN_MIN_DB
+from .state import AnalysisChannel, ViewState
+from .tracks import BlockRow, Overview, RmsRow, SpectrogramRow, WaveformRow, fmt_num
+
+FILE_FILTER = "Audio (*.wav *.flac *.ogg *.mp3 *.WAV *.FLAC *.OGG *.MP3)"
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, output_factory=None):
+        """``output_factory(data, fs)`` creates the playback output; the default uses the sound card."""
+        super().__init__()
+        self.state = ViewState()
+        self._output_factory = output_factory
+        self.output = None
+        self.resize(1400, 950)
+        self.setAcceptDrops(True)
+
+        central = QWidget()
+        lay = QVBoxLayout(central)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        self.overview = Overview(self.state)
+        lay.addWidget(self.overview)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        inner = QWidget()
+        self.track_layout = QVBoxLayout(inner)
+        self.track_layout.setContentsMargins(0, 0, 0, 0)
+        self.rows = {"spectrogram": SpectrogramRow(self.state, self.scroll),
+                     "waveform": WaveformRow(self.state, self.scroll),
+                     "block": BlockRow(self.state),
+                     "rms": RmsRow(self.state, self.scroll)}
+        for key, row in self.rows.items():
+            self.track_layout.addWidget(row)
+            row.hide_requested.connect(lambda k=key: self._set_track_visible(k, False))
+        self.track_layout.addStretch(1)
+        self.scroll.setWidget(inner)
+        lay.addWidget(self.scroll, 1)
+        self.setCentralWidget(central)
+
+        self._build_transport_bar()
+        self._build_menus()
+        self.status = QLabel()
+        self.statusBar().addWidget(self.status, 1)
+        self.timer = QTimer(self)
+        self.timer.setInterval(33)                 # about 30 frames per second
+        self.timer.timeout.connect(self._tick)
+        self.state.region_changed.connect(self._on_region)
+        self.retranslate()
+
+    # ------------------------------------------------------------------ building
+    def _build_transport_bar(self):
+        tb = QToolBar()
+        tb.setMovable(False)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, tb)
+        self.act_play = QAction(self, shortcut=QKeySequence(Qt.Key.Key_Space))
+        self.act_play.triggered.connect(self.toggle_play)
+        self.act_stop = QAction(self, shortcut=QKeySequence(Qt.Key.Key_Escape))
+        self.act_stop.triggered.connect(self.stop_or_clear)
+        self.act_loop = QAction(self, checkable=True, shortcut=QKeySequence(Qt.Key.Key_L))
+        self.act_loop.toggled.connect(self._on_loop)
+        self.act_block_region = QAction(self, shortcut=QKeySequence(Qt.Key.Key_B))
+        self.act_block_region.triggered.connect(self.block_as_region)
+        for a in (self.act_play, self.act_stop, self.act_loop, self.act_block_region):
+            tb.addAction(a)
+        self.chk_crossfade = QCheckBox()
+        self.chk_crossfade.toggled.connect(self._on_transition)
+        tb.addWidget(self.chk_crossfade)
+        tb.addSeparator()
+        self.lbl_channel = QLabel()
+        tb.addWidget(self.lbl_channel)
+        self.cmb_channel = QComboBox()
+        self.cmb_channel.currentIndexChanged.connect(self._on_channel_mode)
+        tb.addWidget(self.cmb_channel)
+        self.lbl_gain = QLabel()
+        tb.addWidget(self.lbl_gain)
+        self.sld_gain = QSlider(Qt.Orientation.Horizontal)
+        self.sld_gain.setRange(int(GAIN_MIN_DB), int(GAIN_MAX_DB))
+        self.sld_gain.setValue(int(GAIN_DEFAULT_DB))
+        self.sld_gain.setFixedWidth(140)
+        self.sld_gain.valueChanged.connect(self._on_gain)
+        tb.addWidget(self.sld_gain)
+        self.lbl_gain_value = QLabel()
+        tb.addWidget(self.lbl_gain_value)
+        self.chk_follow = QCheckBox()
+        tb.addWidget(self.chk_follow)
+        self.addToolBarBreak(Qt.ToolBarArea.TopToolBarArea)
+        tb2 = QToolBar()
+        tb2.setMovable(False)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, tb2)
+        self.lbl_time = QLabel()
+        self.lbl_time.setMinimumWidth(380)
+        tb2.addWidget(self.lbl_time)
+
+    def _build_menus(self):
+        mb = self.menuBar()
+        self.menu_file = mb.addMenu("")
+        self.act_open = self.menu_file.addAction("", self.open_dialog, QKeySequence.StandardKey.Open)
+        self.act_export = self.menu_file.addAction("", self.export_png)
+        self.menu_file.addSeparator()
+        self.act_quit = self.menu_file.addAction("", self.close, QKeySequence.StandardKey.Quit)
+        self.menu_view = mb.addMenu("")
+        self.track_actions = {}
+        for key in self.rows:
+            a = self.menu_view.addAction("")
+            a.setCheckable(True)
+            a.setChecked(True)
+            a.toggled.connect(lambda on, k=key: self._set_track_visible(k, on))
+            self.track_actions[key] = a
+        self.menu_view.addSeparator()
+        self.menu_channel = self.menu_view.addMenu("")
+        self.channel_group = QActionGroup(self)
+        self.channel_actions = {}
+        for ch in (AnalysisChannel.MID, AnalysisChannel.LEFT, AnalysisChannel.RIGHT):
+            a = self.menu_channel.addAction("")
+            a.setCheckable(True)
+            a.setChecked(ch == self.state.channel)
+            a.triggered.connect(lambda _=False, c=ch: self.state.set_channel(c))
+            self.channel_group.addAction(a)
+            self.channel_actions[ch] = a
+        self.act_zoom_all = self.menu_view.addAction("", lambda: self.state.set_view(0, self.state.duration),
+                                                     QKeySequence(Qt.Key.Key_Home))
+        self.menu_lang = mb.addMenu("")
+        self.lang_group = QActionGroup(self)
+        for code in i18n.available_languages():
+            a = self.menu_lang.addAction(i18n.language_name(code))
+            a.setCheckable(True)
+            a.setData(code)
+            a.triggered.connect(lambda _=False, c=code: self.set_language(c))
+            self.lang_group.addAction(a)
+        self.menu_help = mb.addMenu("")
+        self.act_about = self.menu_help.addAction("", self.about)
+
+    def retranslate(self):
+        """Set all texts (again) - called at start and after a language change."""
+        self.setWindowTitle(self.tr("AudioAnalyzer {v}").format(v=__version__)
+                            + (f" – {self.state.audio.path.name}" if self.state.audio else ""))
+        self.act_play.setText(self.tr("Play/Pause (Space)"))
+        self.act_stop.setText(self.tr("Stop (Esc)"))
+        self.act_loop.setText(self.tr("Loop (L)"))
+        self.act_block_region.setText(self.tr("Block as region (B)"))
+        self.chk_crossfade.setText(self.tr("5 ms crossfade"))
+        self.lbl_channel.setText("  " + self.tr("Playback:") + " ")
+        idx = self.cmb_channel.currentIndex()
+        self.cmb_channel.blockSignals(True)
+        self.cmb_channel.clear()
+        for text, mode in ((self.tr("Stereo"), ChannelMode.STEREO), (self.tr("Left only"), ChannelMode.LEFT),
+                           (self.tr("Right only"), ChannelMode.RIGHT), (self.tr("Mono (L+R)/2"), ChannelMode.MID),
+                           (self.tr("Side (L−R)/2"), ChannelMode.SIDE)):
+            self.cmb_channel.addItem(text, mode)
+        self.cmb_channel.setCurrentIndex(max(idx, 0))
+        self.cmb_channel.blockSignals(False)
+        self.lbl_gain.setText("  " + self.tr("Volume:") + " ")
+        self.chk_follow.setText(self.tr("View follows"))
+        self.menu_file.setTitle(self.tr("&File"))
+        self.act_open.setText(self.tr("&Open…"))
+        self.act_export.setText(self.tr("Export view as PNG…"))
+        self.act_quit.setText(self.tr("&Quit"))
+        self.menu_view.setTitle(self.tr("&View"))
+        names = {"spectrogram": self.tr("Spectrogram and block spectrum"), "waveform": self.tr("Waveform"),
+                 "block": self.tr("Selected block"), "rms": self.tr("RMS level")}
+        for key, a in self.track_actions.items():
+            a.setText(names[key])
+        self.menu_channel.setTitle(self.tr("Analysis channel"))
+        self.channel_actions[AnalysisChannel.MID].setText(self.tr("Mono sum (L+R)/2"))
+        self.channel_actions[AnalysisChannel.LEFT].setText(self.tr("Left"))
+        self.channel_actions[AnalysisChannel.RIGHT].setText(self.tr("Right"))
+        self.act_zoom_all.setText(self.tr("Show whole file (Home)"))
+        self.menu_lang.setTitle(self.tr("&Language"))
+        for a in self.lang_group.actions():
+            a.setChecked(a.data() == self.language)
+        self.menu_help.setTitle(self.tr("&Help"))
+        self.act_about.setText(self.tr("About AudioAnalyzer"))
+        for row in self.rows.values():
+            row.retranslate()
+        self.overview.retranslate()
+        self._on_gain(self.sld_gain.value())
+        self._update_time_label()
+        self._update_status()
+
+    @property
+    def language(self) -> str:
+        return getattr(self, "_language", i18n.SOURCE_LANGUAGE)
+
+    def set_language(self, code: str):
+        self._language = i18n.install(QCoreApplication.instance(), code)
+        i18n.save_language(self._language)
+        self.retranslate()
+        if self.state.audio is not None:
+            self.state.params_changed.emit()
+            self.state.block_changed.emit(self.state.block)
+
+    # ------------------------------------------------------------------ files
+    def open_dialog(self):
+        start = QSettings().value("last_dir", str(Path.home()), str)
+        path, _ = QFileDialog.getOpenFileName(self, self.tr("Open audio file"), start, FILE_FILTER)
+        if path:
+            QSettings().setValue("last_dir", str(Path(path).parent))
+            self.open_file(path)
+
+    def open_file(self, path) -> bool:
+        try:
+            audio = load(path)
+        except AudioLoadError as exc:
+            QMessageBox.warning(self, self.tr("Cannot open file"), self.load_error_text(exc))
+            return False
+        self._close_output()
+        self.state.set_audio(audio)
+        self.retranslate()
+        return True
+
+    def load_error_text(self, exc: AudioLoadError) -> str:
+        d = exc.details
+        name = exc.path.name
+        if exc.kind is LoadErrorKind.TOO_LONG:
+            return self.tr("{f} is {d} s long. Version 1.0 opens files up to {l} s.").format(
+                f=name, d=fmt_num(d["duration"], 1), l=fmt_num(d["limit"], 0))
+        if exc.kind is LoadErrorKind.TOO_MANY_CHANNELS:
+            return self.tr("{f} has {c} channels. Version 1.0 opens mono and stereo files.").format(
+                f=name, c=d["channels"])
+        if exc.kind is LoadErrorKind.EMPTY:
+            return self.tr("{f} contains no samples.").format(f=name)
+        return self.tr("{f} could not be read (format not supported or file damaged).").format(f=name)
+
+    def dragEnterEvent(self, ev):
+        if ev.mimeData().hasUrls():
+            ev.acceptProposedAction()
+
+    def dropEvent(self, ev):
+        urls = [u for u in ev.mimeData().urls() if u.isLocalFile()]
+        if urls:
+            self.open_file(urls[0].toLocalFile())
+
+    def export_png(self, path: str | None = None):
+        if path is None:
+            start = str(Path(QSettings().value("last_dir", str(Path.home()), str)) / "view.png")
+            path, _ = QFileDialog.getSaveFileName(self, self.tr("Export view as PNG"), start, "PNG (*.png)")
+        if path:
+            self.centralWidget().grab().save(path, "PNG")
+        return path
+
+    # ------------------------------------------------------------------ tracks
+    def _set_track_visible(self, key: str, on: bool):
+        self.rows[key].setVisible(on)
+        a = self.track_actions[key]
+        if a.isChecked() != on:
+            a.setChecked(on)
+
+    # ------------------------------------------------------------------ playback
+    def _ensure_output(self) -> bool:
+        if self.output is not None:
+            return True
+        if self.state.audio is None:
+            return False
+        try:
+            if self._output_factory is not None:
+                self.output = self._output_factory(self.state.audio.data, self.state.fs)
+            else:
+                from ..playback.devices import SoundDeviceOutput
+                self.output = SoundDeviceOutput(self.state.audio.data, self.state.fs)
+        except Exception as exc:          # no sound card, device busy, PortAudio missing
+            self.output = None
+            QMessageBox.warning(self, self.tr("Playback not possible"),
+                                self.tr("The audio output could not be opened:\n{e}").format(e=exc))
+            return False
+        t = self.output.transport
+        t.gain_db = self.sld_gain.value()
+        t.loop = self.act_loop.isChecked()
+        t.transition = LoopTransition.CROSSFADE if self.chk_crossfade.isChecked() else LoopTransition.HARD
+        t.channel_mode = self.cmb_channel.currentData() or ChannelMode.STEREO
+        if self.state.region is not None:
+            t.set_region(*self.state.region)
+        self._update_status()
+        return True
+
+    def _close_output(self):
+        if self.output is not None:
+            self.timer.stop()
+            try:
+                self.output.close()
+            except Exception:
+                pass
+            self.output = None
+            self._set_playheads(None)
+
+    def toggle_play(self):
+        if not self._ensure_output():
+            return
+        t = self.output.transport
+        if t.playing:
+            t.pause()
+        else:
+            if self.state.region is None:
+                t.set_position(self.state.block * self.state.stft.hop)
+            t.play()
+            self.timer.start()
+
+    def stop_or_clear(self):
+        if self.output is not None and self.output.transport.playing:
+            self.output.transport.stop()
+        elif self.state.region is not None:
+            self.state.set_region(None)
+
+    def block_as_region(self):
+        if self.state.audio is None:
+            return
+        start = self.state.block * self.state.stft.hop
+        self.state.set_region((start, start + self.state.stft.block_len))
+
+    def _on_region(self, region):
+        if self.output is not None:
+            self.output.transport.set_region(*(region if region is not None else (None,)))
+        self._update_time_label()
+
+    def _on_loop(self, on: bool):
+        if self.output is not None:
+            self.output.transport.loop = on
+
+    def _on_transition(self, on: bool):
+        if self.output is not None:
+            self.output.transport.transition = LoopTransition.CROSSFADE if on else LoopTransition.HARD
+
+    def _on_channel_mode(self, _index: int):
+        if self.output is not None and self.cmb_channel.currentData() is not None:
+            self.output.transport.channel_mode = self.cmb_channel.currentData()
+
+    def _on_gain(self, value: int):
+        self.lbl_gain_value.setText(self.tr("{g} dB").format(g=value))
+        if self.output is not None:
+            self.output.transport.gain_db = value
+
+    def _tick(self):
+        if self.output is None:
+            return
+        playing = self.output.transport.playing
+        pos = self.output.audible_position() if hasattr(self.output, "audible_position") \
+            else self.output.transport.position
+        t = pos / self.state.fs
+        self._set_playheads(t if playing else None)
+        if playing and self.chk_follow.isChecked():
+            s, e = self.state.view
+            if not s <= t <= e:
+                self.state.set_view(t, t + (e - s))
+        self._update_time_label(t)
+        self._update_status()
+        if not playing:
+            self.timer.stop()
+
+    def _set_playheads(self, t):
+        self.overview.set_playhead(t)
+        for key in ("spectrogram", "waveform", "rms"):
+            self.rows[key].plot.set_playhead(t)
+
+    def _update_time_label(self, t: float | None = None):
+        if self.state.audio is None:
+            self.lbl_time.setText(self.tr("Open a file or drop it here"))
+            return
+        t = 0.0 if t is None else t
+        text = f"{fmt_time(t)} / {fmt_time(self.state.duration)}"
+        if self.state.region is not None:
+            a, b = (v / self.state.fs for v in self.state.region)
+            text += "   " + self.tr("Region {a}–{b}").format(a=fmt_time(a), b=fmt_time(b))
+        self.lbl_time.setText(text)
+
+    def _update_status(self):
+        a = self.state.audio
+        if a is None:
+            self.status.setText("")
+            return
+        parts = [self.tr("{fs} Hz, {fmt}, loaded with {l}").format(fs=a.fs, fmt=a.format, l=a.loader)]
+        if self.output is not None and getattr(self.output, "resampled", False):
+            parts.append(self.tr("playback resampled {a} → {b} Hz").format(a=a.fs, b=self.output.out_fs))
+        if self.output is not None and getattr(self.output, "underflows", 0):
+            parts.append(self.tr("dropouts: {n}").format(n=self.output.underflows))
+        self.status.setText("   ·   ".join(parts))
+
+    def about(self):
+        QMessageBox.about(self, self.tr("About AudioAnalyzer"), self.tr(
+            "<b>AudioAnalyzer {v}</b><br>View and listen to audio files.<br><br>"
+            "© 2026 Joerg Bitzer @ Jade University of Applied Sciences<br>MIT licence<br>"
+            "<a href='https://github.com/JoergBitzer/AudioAnalyzer'>github.com/JoergBitzer/AudioAnalyzer</a>")
+            .format(v=__version__))
+
+    def closeEvent(self, ev):
+        self._close_output()
+        super().closeEvent(ev)
+
+
+def fmt_time(t: float) -> str:
+    m, s = divmod(max(t, 0.0), 60)
+    return f"{int(m):02d}:{fmt_num(s, 3).zfill(6)}"

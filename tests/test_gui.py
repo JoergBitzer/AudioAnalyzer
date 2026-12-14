@@ -1,0 +1,162 @@
+"""GUI tests (offscreen): loading, zoom/pan/scroll, block and region selection, playback through a null output,
+export, language switch. Run with QT_QPA_PLATFORM=offscreen (set in conftest)."""
+import numpy as np
+import pytest
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QWheelEvent
+from PySide6.QtWidgets import QApplication, QMessageBox
+
+from audioanalyzer.gui.main_window import MainWindow, fmt_time
+from audioanalyzer.playback import Transport
+from audioanalyzer.playback.devices import NullOutput
+from conftest import sine
+
+FS = 48000
+
+
+class FakeOutput:
+    """Stands in for the sound card: the test renders blocks explicitly."""
+
+    def __init__(self, data, fs):
+        self.transport = Transport(data, fs)
+        self.out_fs = fs
+        self.resampled = False
+        self.underflows = 0
+        self.null = NullOutput(self.transport, 1024)
+        self.closed = False
+
+    def audible_position(self):
+        return self.transport.position
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.fixture
+def win(qtbot, write, monkeypatch):
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
+    w = MainWindow(output_factory=FakeOutput)
+    qtbot.addWidget(w)
+    w.resize(1200, 900)
+    w.show()
+    x = np.column_stack([sine(1000, FS, 4.0), sine(1000, FS, 4.0, peak=0.25)])
+    assert w.open_file(write("test.wav", x, FS))
+    QApplication.processEvents()
+    return w
+
+
+def wheel(widget, steps, modifiers=Qt.KeyboardModifier.NoModifier):
+    pos = QPointF(widget.width() / 2, widget.height() / 2)
+    ev = QWheelEvent(pos, widget.mapToGlobal(pos), QPoint(0, 0), QPoint(0, int(120 * steps)),
+                     Qt.MouseButton.NoButton, modifiers, Qt.ScrollPhase.NoScrollPhase, False)
+    QApplication.sendEvent(widget, ev)
+
+
+def test_load_shows_whole_file(win):
+    assert win.state.audio.n_channels == 2
+    assert win.state.view == pytest.approx((0.0, 4.0))
+    assert "test.wav" in win.windowTitle()
+
+
+def test_ctrl_wheel_zooms_shift_wheel_pans_plain_wheel_scrolls(win):
+    vp = win.rows["spectrogram"].plot.viewport()
+    wheel(vp, 2, Qt.KeyboardModifier.ControlModifier)
+    s, e = win.state.view
+    assert e - s == pytest.approx(4.0 * 0.64, rel=1e-6)
+    wheel(vp, -1, Qt.KeyboardModifier.ShiftModifier)
+    s2, e2 = win.state.view
+    assert s2 > s and e2 - s2 == pytest.approx(e - s)
+    bar = win.scroll.verticalScrollBar()
+    bar.setValue(0)
+    wheel(vp, -1)
+    assert bar.value() > 0 and win.state.view == (s2, e2)
+
+
+def test_click_selects_block_drag_selects_region(win, qtbot):
+    plot = win.rows["waveform"].plot
+    vp = plot.viewport()
+    x_mid = vp.width() // 2
+    qtbot.mouseClick(vp, Qt.MouseButton.LeftButton, pos=QPoint(x_mid, vp.height() // 2))
+    t_click = plot.time_at(QPointF(x_mid, vp.height() / 2))
+    b0, b1 = win.state.block_range_s()
+    assert abs((b0 + b1) / 2 - t_click) <= win.state.stft.hop / FS
+    qtbot.mousePress(vp, Qt.MouseButton.LeftButton, pos=QPoint(100, 50))
+    qtbot.mouseMove(vp, QPoint(300, 50))
+    qtbot.mouseRelease(vp, Qt.MouseButton.LeftButton, pos=QPoint(300, 50))
+    a, b = win.state.region
+    assert a == pytest.approx(plot.time_at(QPointF(100, 50)) * FS, abs=2)
+    assert b == pytest.approx(plot.time_at(QPointF(300, 50)) * FS, abs=FS * 0.02)
+
+
+def test_block_as_region_and_loop_playback(win):
+    win.state.set_block(40)
+    win.block_as_region()
+    a, b = win.state.region
+    assert (a, b) == (40 * win.state.stft.hop, 40 * win.state.stft.hop + win.state.stft.block_len)
+    win.act_loop.setChecked(True)
+    win.sld_gain.setValue(0)
+    win.toggle_play()
+    t = win.output.transport
+    assert t.playing and t.loop and t.gain_db == 0
+    y = win.output.null.render(3 * (b - a))
+    expected = np.tile(win.state.audio.data[a:b, 0], 3)
+    assert np.allclose(y[:, 0], expected, atol=1e-7)
+    win._tick()
+    assert win.overview.playhead.isVisible()
+    win.stop_or_clear()                 # first Esc: stop
+    win.output.null.render(1024)
+    assert not t.playing
+    win.stop_or_clear()                 # second Esc: clear region
+    assert win.state.region is None
+
+
+def test_channel_mode_side_and_gain(win):
+    win.cmb_channel.setCurrentIndex(4)  # side
+    win.toggle_play()
+    t = win.output.transport
+    assert t.channel_mode.value == "side"
+    y = win.output.null.render(4800)
+    d = win.state.audio.data
+    assert np.allclose(y[:, 0], 10 ** (-12 / 20) * (d[:4800, 0] - d[:4800, 1]) / 2, atol=1e-6)
+
+
+def test_spectrogram_and_block_spectrum_are_drawn(win, qtbot):
+    row = win.rows["spectrogram"]
+    qtbot.waitUntil(lambda: row.image.image is not None, timeout=5000)
+    f, level = row.curve.getData()[1], row.curve.getData()[0]
+    assert f[np.argmax(level)] == pytest.approx(1000, abs=FS / win.state.stft.block_len)
+    # mono sum (0.5 + 0.25)/2; 1 kHz is not on a bin for N = 2048: Hann scalloping loss up to 1.42 dB
+    assert -1.43 <= np.max(level) - 20 * np.log10(0.375) <= 0.01
+
+
+def test_rms_track_and_channel_switch(win):
+    _, lv = win.rows["rms"].curve.getData()
+    assert np.allclose(lv, 20 * np.log10(0.375), atol=0.02)
+    win.channel_actions["left"].trigger()
+    _, lv = win.rows["rms"].curve.getData()
+    assert np.allclose(lv, 20 * np.log10(0.5), atol=0.02)
+
+
+def test_hide_track_and_export(win, tmp_path):
+    win.rows["block"].hide_requested.emit()
+    assert not win.rows["block"].isVisible() and not win.track_actions["block"].isChecked()
+    p = win.export_png(str(tmp_path / "view.png"))
+    assert (tmp_path / "view.png").stat().st_size > 10000 and p
+
+
+def test_language_switch_to_german_and_back(win):
+    win.set_language("de")
+    assert win.menu_file.title() == "&Datei"
+    assert "Spektrogramm" in win.rows["spectrogram"].title.text()
+    assert fmt_time(1.5).endswith("01,500")
+    win.set_language("en")
+    assert win.menu_file.title() == "&File"
+
+
+def test_load_error_messages(win, write):
+    from audioanalyzer.audio_io import AudioLoadError, LoadErrorKind
+    from pathlib import Path
+    e = AudioLoadError(LoadErrorKind.TOO_LONG, Path("long.wav"), duration=700.0, limit=600.0)
+    assert "700.0" in win.load_error_text(e) and "600" in win.load_error_text(e)
+    assert not win.open_file(write("three.wav", np.zeros((100, 3)), FS))
+    assert win.state.audio.path.name == "test.wav"      # the old file stays open

@@ -216,6 +216,8 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 
 ## 10 Arbeitsplan bis 1.0
 
+**Stand 2026-12-15 (Version 0.2.0):** Schritte 1–5 sind umgesetzt, 57 Tests laufen ohne Bildschirm und Soundkarte. Die Wiedergabe über die Soundkarte (Schritt 5) ist programmiert, aber noch nicht am Gerät gehört und gemessen (F12: Abgleich der Abspielmarke). Offen: Schritt 6 (Leistung mit 10 min Stereo messen), Schritt 7 (Pakete, „Öffnen mit …“), Schritt 8.
+
 1. **Gerüst:** `pyproject.toml`, Paketstruktur, `__version__`, pytest, GitHub Actions mit Tests auf drei Plattformen.
 2. **Kern ohne Oberfläche:** `lade()`, Testdateien-Generator, Spektrogramm, Blockspektrum, RMS-Verlauf, Hüllkurve; Abnahmetests zu F1, F4–F7.
 3. **Transportlogik** mit Null-Gerät; Tests zu F13–F15.

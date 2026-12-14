@@ -17,3 +17,18 @@ def write(tmp_path):
         sf.write(str(path), data, fs, subtype=subtype)
         return path
     return _write
+
+
+import os  # noqa: E402
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
+@pytest.fixture(autouse=True)
+def _isolated_settings(tmp_path, monkeypatch):
+    """Keep QSettings of the tests away from the user's settings."""
+    from PySide6.QtCore import QCoreApplication, QSettings
+    QSettings.setPath(QSettings.Format.NativeFormat, QSettings.Scope.UserScope, str(tmp_path / "settings"))
+    QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path / "settings"))
+    QCoreApplication.setOrganizationName("AudioAnalyzerTests")
+    QCoreApplication.setApplicationName("AudioAnalyzerTests")

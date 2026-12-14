@@ -1,0 +1,141 @@
+"""Shared view state: visible time range, selected block, region, analysis parameters.
+
+All widgets read from and write to one :class:`ViewState`; its signals keep the overview, the tracks and the
+transport in step. Times are in seconds, regions in file samples.
+"""
+from __future__ import annotations
+
+import numpy as np
+from PySide6.QtCore import QObject, Signal
+
+from ..audio_io import Audio
+from ..dsp import EnvelopePyramid, StftParams
+
+
+class AnalysisChannel:
+    LEFT = "left"
+    RIGHT = "right"
+    MID = "mid"
+
+
+class ViewState(QObject):
+    audio_changed = Signal()
+    view_changed = Signal(float, float)          # visible start, end in s
+    block_changed = Signal(int)                  # selected block index
+    region_changed = Signal(object)              # (start, end) in samples, or None
+    params_changed = Signal()                    # STFT/RMS parameters or analysis channel
+
+    MIN_VIEW_S = 0.002
+
+    def __init__(self):
+        super().__init__()
+        self.audio: Audio | None = None
+        self.mono: np.ndarray = np.zeros(0, np.float32)
+        self.envelopes: list[EnvelopePyramid] = []
+        self.stft = StftParams()
+        self.rms_block_s = 0.1
+        self.channel = AnalysisChannel.MID
+        self.block = 0
+        self.region: tuple[int, int] | None = None
+        self.view = (0.0, 1.0)
+
+    # ------------------------------------------------------------------ audio
+    def set_audio(self, audio: Audio):
+        self.audio = audio
+        self.envelopes = [EnvelopePyramid(audio.data[:, c]) for c in range(audio.n_channels)]
+        self._update_mono()
+        self.region = None
+        self.view = (0.0, audio.duration)
+        self.block = 0
+        self.audio_changed.emit()
+        self.view_changed.emit(*self.view)
+        self.region_changed.emit(None)
+        self.set_block_at(audio.duration / 2)
+
+    def _update_mono(self):
+        d = self.audio.data
+        if d.shape[1] == 1:
+            self.mono = d[:, 0]
+        elif self.channel == AnalysisChannel.LEFT:
+            self.mono = d[:, 0]
+        elif self.channel == AnalysisChannel.RIGHT:
+            self.mono = d[:, 1]
+        else:
+            self.mono = 0.5 * (d[:, 0] + d[:, 1])
+
+    @property
+    def fs(self) -> int:
+        return self.audio.fs if self.audio else 48000
+
+    @property
+    def duration(self) -> float:
+        return self.audio.duration if self.audio else 1.0
+
+    # ------------------------------------------------------------------ view
+    def set_view(self, start: float, end: float):
+        dur = self.duration
+        width = min(max(end - start, self.MIN_VIEW_S), dur)
+        start = min(max(start, 0.0), dur - width)
+        new = (start, start + width)
+        if np.allclose(new, self.view, rtol=0, atol=1e-9):
+            return
+        self.view = new
+        self.view_changed.emit(*new)
+
+    def zoom(self, factor: float, center: float):
+        """factor < 1 zooms in. ``center`` (s) stays at the same place on screen."""
+        s, e = self.view
+        self.set_view(center - (center - s) * factor, center + (e - center) * factor)
+
+    def pan(self, fraction: float):
+        s, e = self.view
+        d = (e - s) * fraction
+        self.set_view(s + d, e + d)
+
+    # ------------------------------------------------------------------ block, region, parameters
+    def n_blocks(self) -> int:
+        from ..dsp.spectrogram import n_blocks_total
+        return n_blocks_total(len(self.mono), self.stft)
+
+    def set_block(self, index: int):
+        n = self.n_blocks()
+        if n == 0:
+            return
+        index = int(np.clip(index, 0, n - 1))
+        self.block = index
+        self.block_changed.emit(index)
+
+    def set_block_at(self, t: float):
+        from ..dsp.spectrogram import block_index_at
+        self.set_block(block_index_at(int(round(t * self.fs)), self.stft))
+
+    def block_range_s(self, index: int | None = None) -> tuple[float, float]:
+        index = self.block if index is None else index
+        start = index * self.stft.hop
+        return start / self.fs, (start + self.stft.block_len) / self.fs
+
+    def set_region(self, region: tuple[int, int] | None):
+        if region is not None:
+            a, b = sorted(int(v) for v in region)
+            n = self.audio.n_samples if self.audio else 0
+            a, b = max(0, a), min(n, b)
+            region = (a, b) if b - a >= 2 else None
+        self.region = region
+        self.region_changed.emit(region)
+
+    def set_stft(self, params: StftParams):
+        t_mid = sum(self.block_range_s()) / 2
+        self.stft = params
+        self.params_changed.emit()
+        self.set_block_at(t_mid)
+
+    def set_rms_block(self, seconds: float):
+        self.rms_block_s = seconds
+        self.params_changed.emit()
+
+    def set_channel(self, channel: str):
+        self.channel = channel
+        if self.audio is not None:
+            self._update_mono()
+        self.params_changed.emit()
+        self.set_block(self.block)
