@@ -335,7 +335,7 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
             self.output = None
-            self._set_playheads(None)
+            self._show_position()
 
     def play(self):
         """Start at the cursor; after a pause, continue where playback stopped."""
@@ -362,11 +362,29 @@ class MainWindow(QMainWindow):
     def _on_cursor(self, sample: int):
         if self.output is not None and not self.output.transport.playing:
             self.output.transport.set_position(sample)      # a new cursor cancels a pause
-        self._update_time_label()
+        self._show_position()
+
+    def _show_position(self):
+        """Black line = current position: the cursor when stopped, the pause position, or the playhead."""
+        if self.state.audio is None:
+            self._set_playheads(None)
+            return
+        if self.output is not None:
+            if self.output.transport.playing:
+                return                                       # the timer moves the line
+            t = self.output.transport.position / self.state.fs
+        else:
+            t = self.state.cursor / self.state.fs
+        self._set_playheads(t)
+        self._update_time_label(t)
 
     def stop_or_clear(self):
-        if self.output is not None and self.output.transport.playing:
-            self.output.transport.stop()
+        """Esc: stop (also from a pause) and return to the cursor; when already stopped, clear the region."""
+        tr = self.output.transport if self.output is not None else None
+        if tr is not None and (tr.playing or tr.paused):
+            tr.stop()
+            if not tr.playing:
+                self._show_position()
         elif self.state.region is not None:
             self.state.set_region(None)
 
@@ -405,7 +423,7 @@ class MainWindow(QMainWindow):
         pos = self.output.audible_position() if hasattr(self.output, "audible_position") \
             else self.output.transport.position
         t = pos / self.state.fs
-        self._set_playheads(t if playing else None)
+        self._set_playheads(t)          # also when paused or stopped: this is where playback (re)starts
         if playing and self.chk_follow.isChecked():
             s, e = self.state.view
             if not s <= t <= e:

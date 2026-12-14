@@ -62,6 +62,7 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 - Die **Übersicht** zeigt immer die ganze Datei und ist zweigeteilt:
     - **obere Hälfte** (Werte über null): die Ansicht. Das blaue Rechteck verschieben oder an den Kanten ziehen (Zoom); Klick daneben zentriert die Ansicht; Mausrad zoomt.
     - **untere Hälfte** (Werte unter null): Block und Bereich. Klick wählt den Block (die Ansicht folgt, falls nötig), Ziehen wählt den Bereich für die Schleife.
+- Die **schwarze Linie** zeigt immer die aktuelle Position: im Stillstand am Cursor, in der Pause an der Stelle, an der es weitergeht, während der Wiedergabe mitlaufend.
 - Der **Cursor** (orange gestrichelt, in Übersicht und allen Spuren) ist der Startpunkt der Wiedergabe. Umschalt + Klick (in einer Spur oder der Übersicht) setzt ihn. Tasten: 1 = Anfang der Datei, 2 = Anfang des Bereichs (gelb), 3 = Anfang der Ansicht, 4 = Anfang des gewählten Blocks.
 - Die **Spektrogramm-Spur** hat ihre Bedienelemente in der Kopfzeile: Blocklänge $N$, Fenster, Überlappung; Frequenzachse linear oder logarithmisch; Frequenzbereich (Felder in Hz, Mausrad über der Frequenzachse oder dem Blockspektrum zoomt, Umschalt + Mausrad verschiebt, ↺ = ganzer Bereich); Farbbereich in dB. Rechts daneben steht die **Farbskala** auf einer festen dB-Achse mit zwei Griffen für den untersten und den obersten Farbwert (Ziehen in der Mitte verschiebt beide). Das **Blockspektrum** folgt dem Farbbereich (Pegelachse) und der Frequenzachse (linear/log, Zoom). Zwei kleine Schalter in der Kopfzeile blenden die Spur „Gewählter Block“ und das Blockspektrum ein und aus.
 - **Reihenfolge der Spuren:** Spektrogramm, gewählter Block (gehört zum Spektrogramm), Wellenform, RMS-Verlauf.
@@ -82,7 +83,7 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 | Strg + Umschalt + Mausrad | Amplitudenachse zoomen (symmetrisch um 0, bis ±10⁻⁵ ≈ −100 dBFS) – in allen Wellenformdarstellungen: Übersicht, Wellenform, gewählter Block; zurück über das Kontextmenü |
 | Klick in eine Spur | Block wählen; „Gewählter Block“, „Blockspektrum“ und Kennwerte folgen |
 | Ziehen in einer Spur | Bereich wählen (für Wiedergabe und Schleife) |
-| Esc | Wiedergabe stoppen, zurück zum Cursor; ohne Wiedergabe: Bereich aufheben |
+| Esc | Wiedergabe stoppen (auch aus der Pause), zurück zum Cursor; im Stillstand: Bereich aufheben |
 | Leertaste | Abspielen ab dem Cursor bzw. Pause; nach einer Pause geht es an derselben Stelle weiter |
 | L | Schleife ein und aus |
 | B | gewählten Block (Länge $N$) als Bereich übernehmen |

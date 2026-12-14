@@ -384,3 +384,22 @@ def test_calibration_is_saved(win):
     other = ViewState()
     assert other.cal_on and other.cal_dbfs == -20.0 and other.cal_level == 94.0
     assert other.ref_on and other.ref_dbfs == pytest.approx(65.0 - 114.0)
+
+
+def test_black_position_line_always_visible(win):
+    line = win.rows["waveform"].plot.playhead
+    win.state.set_cursor(FS)
+    assert line.isVisible() and line.value() == pytest.approx(1.0)             # stopped: at the cursor
+    win.play()
+    win.output.null.render(4800)
+    win._tick()
+    assert line.isVisible() and line.value() == pytest.approx(1.1)             # playing: moves
+    win.pause()
+    win.output.null.render(1024)
+    win._tick()
+    assert line.isVisible() and line.value() == pytest.approx((FS + 4800 + 240) / FS)   # paused: resume point
+    win.stop_or_clear()
+    win.output.null.render(1024)
+    win._tick()
+    assert line.isVisible() and line.value() == pytest.approx(1.0)             # stopped: back at the cursor
+    assert win.overview.playhead.isVisible()
