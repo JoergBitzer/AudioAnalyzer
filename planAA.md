@@ -213,6 +213,6 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 
 ## 11 Offene Fragen
 
-1. **Sprache im Repository:** Oberfläche, Code und Dokumentation deutsch (Vorschlag), oder Oberfläche zweisprachig für spätere Nutzung außerhalb der Vorlesung?
-2. **Copyright-Zeile in der LICENSE:** zurzeit „AudioAnalyzer contributors“. Soll dort Ihr Name oder die Hochschule stehen?
-3. **Python-Mindestversion:** 3.11 (Vorschlag) oder neuer?
+1. **Sprache im Repository:** Oberfläche, Code und Dokumentation deutsch (Vorschlag), oder Oberfläche zweisprachig für spätere Nutzung außerhalb der Vorlesung? AN: Definitiv zweisprachig, am BEsten Vollportierbar über Überstezungslisten. Wir bauen ENglish und Deutsch.
+2. **Copyright-Zeile in der LICENSE:** zurzeit „AudioAnalyzer contributors“. Soll dort Ihr Name oder die Hochschule stehen? AN: Beides, Joerg Bitzer @ Jade University of Applied Sciences, 2026.
+3. **Python-Mindestversion:** 3.11 (Vorschlag) oder neuer? AN: Ich denke 3.12 ist OK.
