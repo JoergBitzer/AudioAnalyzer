@@ -212,7 +212,10 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda _=False, c=code: self.set_language(c))
             self.lang_group.addAction(a)
         self.menu_help = mb.addMenu("")
+        self.act_shortcuts = self.menu_help.addAction("", self.show_shortcuts, QKeySequence(Qt.Key.Key_F1))
+        self.menu_help.addSeparator()
         self.act_about = self.menu_help.addAction("", self.about)
+        self.shortcuts_dialog = None
 
     def retranslate(self):
         """Set all texts (again) - called at start and after a language change."""
@@ -279,7 +282,10 @@ class MainWindow(QMainWindow):
         for a in self.lang_group.actions():
             a.setChecked(a.data() == self.language)
         self.menu_help.setTitle(self.tr("&Help"))
+        self.act_shortcuts.setText(self.tr("Keyboard and mouse…"))
         self.act_about.setText(self.tr("About AudioAnalyzer"))
+        if self.shortcuts_dialog is not None:
+            self.shortcuts_dialog.retranslate()
         for row in self.rows.values():
             row.retranslate()
         self.overview.retranslate()
@@ -594,6 +600,15 @@ class MainWindow(QMainWindow):
         if self.output is not None and getattr(self.output, "underflows", 0):
             parts.append(self.tr("dropouts: {n}").format(n=self.output.underflows))
         self.status.setText("   ·   ".join(parts))
+
+    def show_shortcuts(self):
+        """Help → Keyboard and mouse (F1): non-modal, stays open next to the main window."""
+        if self.shortcuts_dialog is None:
+            from .help import ShortcutsDialog
+            self.shortcuts_dialog = ShortcutsDialog(self)
+        self.shortcuts_dialog.show()
+        self.shortcuts_dialog.raise_()
+        self.shortcuts_dialog.activateWindow()
 
     def about(self):
         QMessageBox.about(self, self.tr("About AudioAnalyzer"), self.tr(

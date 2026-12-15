@@ -9,11 +9,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QLocale, QSettings, QTranslator
+from PySide6.QtCore import QCoreApplication, QLibraryInfo, QLocale, QSettings, QTranslator
 
 TRANSLATIONS = Path(__file__).resolve().parent / "translations"
 SOURCE_LANGUAGE = "en"
-_installed: QTranslator | None = None
+_installed: list[QTranslator] = []
 
 
 def available_languages() -> list[str]:
@@ -39,17 +39,20 @@ def preferred_language() -> str:
 
 
 def install(app: QCoreApplication, language: str | None = None) -> str:
-    """Install the translator for ``language`` (or the preferred one). Returns the active language code."""
-    global _installed
+    """Install the translator for ``language`` (or the preferred one), plus Qt's own translation of standard
+    texts (dialog buttons such as Close/Cancel, file dialogs) if Qt ships one. Returns the active language code."""
     language = language or preferred_language()
-    if _installed is not None:
-        app.removeTranslator(_installed)
-        _installed = None
+    while _installed:
+        app.removeTranslator(_installed.pop())
     if language != SOURCE_LANGUAGE:
         tr = QTranslator(app)
         if tr.load(str(TRANSLATIONS / f"audioanalyzer_{language}.qm")):
             app.installTranslator(tr)
-            _installed = tr
+            _installed.append(tr)
+            qt = QTranslator(app)
+            if qt.load(f"qtbase_{language}", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+                app.installTranslator(qt)
+                _installed.append(qt)
         else:
             language = SOURCE_LANGUAGE
     QLocale.setDefault(QLocale(language))

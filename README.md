@@ -4,7 +4,7 @@
 
 **English:** A free tool to view and listen to audio files: waveform, spectrogram with block spectrum, level over time and looped playback. Developed alongside the course *Signal Processing 2* at Jade University of Applied Sciences; runs on Linux, Windows and macOS. User interface in English and German.
 
-**Stand / Status:** 0.16.3, auf dem Weg zu 1.0 / on the way to 1.0. Planung / plan: [planAA.md](planAA.md) (Deutsch).
+**Stand / Status:** 0.17.0, auf dem Weg zu 1.0 / on the way to 1.0. Planung / plan: [planAA.md](planAA.md) (Deutsch).
 
 ## Fertige Pakete / Ready-made packages
 
@@ -52,6 +52,7 @@ Python 3.12 oder neuer / or newer. Formate / formats: WAV, FLAC, OGG, MP3 (bis 1
 | B | gewählter Block als Bereich / selected block as region |
 | Pos1 / Home | ganze Datei / whole file |
 | Rechtsklick auf eine Spur / right-click a track | Parameter, ausblenden / parameters, hide |
+| F1 | Übersicht Tastatur und Maus / keyboard and mouse overview |
 
 Dateien lassen sich ins Fenster ziehen / files can be dropped onto the window.
 

@@ -54,3 +54,18 @@ def test_no_literal_translation_inside_f_strings():
 def test_settings_are_isolated_per_test(tmp_path):
     from PySide6.QtCore import QSettings
     assert str(tmp_path) in QSettings().fileName()      # INI file in the test's own folder, on every platform
+
+
+def test_qt_standard_buttons_are_translated(qapp):
+    """Qt's own texts (dialog buttons) follow the language too."""
+    from PySide6.QtWidgets import QDialogButtonBox
+
+    from audioanalyzer import i18n
+    i18n.install(qapp, "de")
+    try:
+        box = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        assert box.button(QDialogButtonBox.StandardButton.Close).text() == "Schließen"
+    finally:
+        i18n.install(qapp, "en")
+    box = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+    assert box.button(QDialogButtonBox.StandardButton.Close).text() == "Close"

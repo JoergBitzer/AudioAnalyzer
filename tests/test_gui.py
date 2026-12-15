@@ -659,3 +659,21 @@ def test_playhead_delay_setting(win):
     win.playhead_delay_ms = 150.0
     win._tick()
     assert win.overview.playhead.value() == pytest.approx(1.05)
+
+
+def test_help_shortcuts_dialog_lists_every_menu_shortcut_and_follows_language(win):
+    """F1 opens the keyboard-and-mouse overview; every key bound in the menus appears in it."""
+    win.act_shortcuts.trigger()
+    dlg = win.shortcuts_dialog
+    assert dlg.isVisible()
+    text = dlg.browser.toPlainText()
+    keys = {"Esc", "L", "B", "1", "2", "3", "4", "←", "→", "F1"}
+    for k in keys:
+        assert k in text, k
+    assert win.act_shortcuts.shortcut().toString() == "F1"
+    win.set_language("de")
+    assert "Tastatur und Maus" in dlg.browser.toPlainText() and "Umschalt" in dlg.browser.toPlainText()
+    win.set_language("en")
+    assert "Keyboard and mouse" in dlg.browser.toPlainText()
+    win.act_shortcuts.trigger()                     # second call reuses the window
+    assert win.shortcuts_dialog is dlg
