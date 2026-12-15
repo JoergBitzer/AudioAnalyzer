@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, Q
                                QToolButton, QVBoxLayout, QWidget)
 
 from ..dsp import StftParams, block_samples, block_spectrum, rms_track
+from ..dsp.level import STAT_KEYS, level_statistics
 from ..dsp.spectrogram import n_blocks_total, spectrogram_blocks, to_log_frequency, window
 from .state import ViewState
 
@@ -832,24 +833,68 @@ class BlockRow(TrackRow):
 
 
 # ---------------------------------------------------------------------------------------------- RMS
+class _StatSignals(QObject):
+    done = Signal(int, object)
+
+
+class _StatJob(QRunnable):
+    def __init__(self, generation, x, fs, block_len, signals):
+        super().__init__()
+        self.args = (generation, x, fs, block_len)
+        self.signals = signals
+
+    def run(self):
+        generation, x, fs, block_len = self.args
+        self.signals.done.emit(generation, level_statistics(x, fs, block_len))
+
+
+STAT_STYLE = {   # key: (colour, translatable name)
+    "max": ("#d62728", QT_TRANSLATE_NOOP("RmsRow", "Max")),
+    "p99": ("#ff7f0e", QT_TRANSLATE_NOOP("RmsRow", "99 %")),
+    "p75": ("#bcbd22", QT_TRANSLATE_NOOP("RmsRow", "75 %")),
+    "p50": ("#2ca02c", QT_TRANSLATE_NOOP("RmsRow", "50 % (median)")),
+    "p25": ("#17becf", QT_TRANSLATE_NOOP("RmsRow", "25 %")),
+    "p5": ("#1f77b4", QT_TRANSLATE_NOOP("RmsRow", "5 %")),
+    "p1": ("#9467bd", QT_TRANSLATE_NOOP("RmsRow", "1 %")),
+    "min": ("#7f7f7f", QT_TRANSLATE_NOOP("RmsRow", "Min")),
+}
+
+
 class RmsRow(TrackRow):
-    """RMS level over time (AES17). Optional calibration (a dBFS value corresponds to a level in dB SPL) and a
-    reference line (e.g. a target level)."""
+    """RMS level over time (AES17), plus statistics of |x| per block (max, percentiles, min) as extra curves.
+    Optional calibration (a dBFS value corresponds to a level in dB SPL) and a reference line. Levels below the
+    adjustable display floor are drawn at the floor (the minimum of |x| is often 0, i.e. minus infinity dB)."""
 
     BLOCKS_S = (0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0)
-    RANGE_DBFS = (-80.0, 3.0)
+    RANGE_DBFS = (-105.0, 3.0)
 
     def __init__(self, state: ViewState, scroll):
+        from PySide6.QtCore import QSettings
         self.state = state
+        s = QSettings()
+        self.floor_dbfs = s.value("rms/floor_dbfs", -100.0, float)
+        saved = s.value("rms/statistics", ",".join(STAT_KEYS), str)
+        self.visible_stats = {k for k in saved.split(",") if k in STAT_KEYS}
         self.plot = TimePlot(state, show_block=False)
         self.plot.getAxis("left").enableAutoSIPrefix(False)
-        self.curve = self.plot.plot(pen=pg.mkPen("#1f77b4", width=1.5))
+        self.legend = QLabel()                       # legend in the side panel, not over the curves
+        self.legend.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self.stat_curves = {}
+        for k in STAT_KEYS:
+            self.stat_curves[k] = self.plot.plot(pen=pg.mkPen(STAT_STYLE[k][0], width=1), name=k)
+        self.curve = self.plot.plot(pen=pg.mkPen("k", width=2), name="RMS")
+        self._stat_signals = _StatSignals()
+        self._stat_signals.done.connect(self._on_stats)
+        self._stat_generation = 0
+        self._stats = None
+        self._rms = None
+        self._rms_key = None
         self.ref_line = pg.InfiniteLine(angle=0, pen=pg.mkPen((214, 39, 40), width=1.5, style=Qt.PenStyle.DashLine),
                                         label="", labelOpts={"position": 0.02, "color": (214, 39, 40),
                                                              "anchors": [(0, 1), (0, 1)]})
         self.ref_line.setZValue(15)
         self.plot.addItem(self.ref_line, ignoreBounds=True)
-        super().__init__(self.tr("RMS level"), self.plot, None, 200)
+        super().__init__(self.tr("RMS level"), self.plot, self.legend, 200)
         self._offset_shown = state.level_offset
         self.plot.setYRange(*(np.array(self.RANGE_DBFS) + self._offset_shown), padding=0)
         self._build_controls()
@@ -876,7 +921,11 @@ class RmsRow(TrackRow):
         self.btn_cal_region = QToolButton()
         self.lbl_corr = QLabel("≙")
         self.lbl_region = QLabel()
-        for w in (self.lbl_region, QLabel("  "), self.cmb_block, QLabel("  "), self.chk_ref, self.spin_ref,
+        self.lbl_floor = QLabel()
+        self.spin_floor = _small_spin(-300, 200, 0, "", 10)
+        self.spin_floor.valueChanged.connect(lambda v: self.set_floor(v - self.state.level_offset))
+        for w in (self.lbl_region, QLabel("  "), self.cmb_block, QLabel("  "), self.lbl_floor, self.spin_floor,
+                  QLabel("  "), self.chk_ref, self.spin_ref,
                   QLabel("  "), self.chk_cal, self.spin_cal_dbfs, self.lbl_corr, self.spin_cal_level,
                   self.btn_cal_region):
             h.addWidget(w)
@@ -902,11 +951,12 @@ class RmsRow(TrackRow):
             w.setChecked(v)
             w.blockSignals(False)
         for w, v in ((self.spin_ref, st.ref_dbfs + st.level_offset), (self.spin_cal_dbfs, st.cal_dbfs),
-                     (self.spin_cal_level, st.cal_level)):
+                     (self.spin_cal_level, st.cal_level), (self.spin_floor, self.floor_dbfs + st.level_offset)):
             w.blockSignals(True)
             w.setValue(v)
             w.blockSignals(False)
         self.spin_ref.setSuffix(" " + st.level_unit)
+        self.spin_floor.setSuffix(" " + st.level_unit)
         self.spin_ref.setEnabled(st.ref_on)
         for w in (self.spin_cal_dbfs, self.spin_cal_level, self.lbl_corr, self.btn_cal_region):
             w.setEnabled(st.cal_on)
@@ -922,7 +972,7 @@ class RmsRow(TrackRow):
         self.ref_line.setVisible(st.ref_on)
         self.ref_line.label.setFormat(self.tr("reference {v} {u}").format(v=fmt_num(st.ref_dbfs + off, 1),
                                                                          u=st.level_unit))
-        self.plot.setLabel("left", self.tr("RMS") + f" ({st.level_unit})")
+        self.plot.setLabel("left", self.tr("Level") + f" ({st.level_unit})")
         self._sync_controls()
         self.recompute()
 
@@ -948,7 +998,57 @@ class RmsRow(TrackRow):
         self.btn_cal_region.setToolTip(self.tr("Use the RMS of the region (e.g. a recorded calibrator tone) as the "
                                                "dBFS value"))
         self.cmb_block.setToolTip(self.tr("Block length"))
+        self.lbl_floor.setText(self.tr("Floor:"))
+        self.spin_floor.setToolTip(self.tr("Lowest level shown; lower values (e.g. a minimum of 0, i.e. minus "
+                                           "infinity dB) are drawn at this floor"))
+        self._update_legend()
         self._on_levels()
+
+    def _update_legend(self):
+        rows = [f"<span style='color:#000000'>&#9473;&#9473;</span> <b>{self.tr('RMS')}</b>"]
+        for k in STAT_KEYS:
+            if k in self.visible_stats:
+                rows.append(f"<span style='color:{STAT_STYLE[k][0]}'>&#9473;&#9473;</span> "
+                            f"{self.tr(STAT_STYLE[k][1])}")
+        self.legend.setText("<br>".join(rows) + "<br><small>" + self.tr("statistics of |x| per block; "
+                                                                        "right-click to choose") + "</small>")
+
+    def set_floor(self, floor_dbfs: float):
+        from PySide6.QtCore import QSettings
+        self.floor_dbfs = float(floor_dbfs)
+        QSettings().setValue("rms/floor_dbfs", self.floor_dbfs)
+        self._draw()
+
+    def set_statistic_visible(self, key: str, on: bool):
+        from PySide6.QtCore import QSettings
+        if on:
+            self.visible_stats.add(key)
+        else:
+            self.visible_stats.discard(key)
+        QSettings().setValue("rms/statistics", ",".join(k for k in STAT_KEYS if k in self.visible_stats))
+        self._update_legend()
+        self._draw()
+
+    def _on_stats(self, generation, result):
+        if generation == self._stat_generation:
+            self._stats = result
+            self._draw()
+
+    def _draw(self):
+        """Draw RMS and statistics in the display unit, clipped at the floor."""
+        st = self.state
+        off = st.level_offset
+        floor = self.floor_dbfs
+        if self._rms is not None:
+            t, lv = self._rms
+            self.curve.setData(t, np.maximum(lv, floor) + off)
+        for k, c in self.stat_curves.items():
+            if self._stats is not None and k in self.visible_stats:
+                t, d = self._stats
+                c.setData(t, np.maximum(d[k], floor) + off)
+                c.show()
+            else:
+                c.hide()
 
     def recompute(self):
         st = self.state
@@ -957,13 +1057,28 @@ class RmsRow(TrackRow):
             self.title.setText("<b>" + self.tr("RMS level") + "</b>")
             return
         n = max(1, int(round(st.rms_block_s * st.fs)))
-        t, lv = rms_track(st.mono, st.fs, n)
-        self.curve.setData(t, lv + st.level_offset)
+        key = (st.mono_version, n)
+        if self._rms_key != key:        # recompute only if the data or the block changed
+            self._rms_key = key
+            self._rms = rms_track(st.mono, st.fs, n)
+            self._stats = None
+            self._stat_generation += 1
+            QThreadPool.globalInstance().start(_StatJob(self._stat_generation, st.mono, st.fs, n,
+                                                        self._stat_signals))
+        self._draw()
         self.cmb_block.setCurrentIndex(max(0, self.cmb_block.findData(st.rms_block_s)))
         self.title.setText("<b>" + self.tr("RMS level") + "</b> &nbsp; "
                            + self.tr("AES17, channel: {c}").format(c=channel_label(self, st)))
 
     def fill_menu(self, menu: QMenu):
+        sub = menu.addMenu(self.tr("Statistics of |x| per block"))
+        for k in STAT_KEYS:
+            a = QAction(self.tr(STAT_STYLE[k][1]), sub, checkable=True, checked=k in self.visible_stats)
+            a.toggled.connect(lambda on, k=k: self.set_statistic_visible(k, on))
+            sub.addAction(a)
+        sub.addSeparator()
+        sub.addAction(self.tr("Show all"), lambda: [self.set_statistic_visible(k, True) for k in STAT_KEYS])
+        sub.addAction(self.tr("Hide all"), lambda: [self.set_statistic_visible(k, False) for k in STAT_KEYS])
         sub = menu.addMenu(self.tr("Block length"))
         for b in self.BLOCKS_S:
             a = QAction(f"{b * 1000:g} ms", sub, checkable=True, checked=abs(b - self.state.rms_block_s) < 1e-12)

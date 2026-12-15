@@ -49,3 +49,42 @@ def rms_track(x: np.ndarray, fs: float, block_len: int, hop: int | None = None, 
     p = np.maximum(p, 0.0)                              # rounding in the cumulative sum
     t = (starts + block_len / 2) / fs
     return t, _db(2.0 * p if convention == "aes17" else p)
+
+
+# Statistics of the instantaneous magnitude |x(k)| per block, as levels 20*lg|x| in dBFS. A full-scale sine has
+# a maximum of 0 dBFS, matching the AES17 RMS level. Percentile p: p % of the samples in the block are smaller.
+STAT_KEYS = ("max", "p99", "p75", "p50", "p25", "p5", "p1", "min")
+STAT_PERCENT = {"p99": 99.0, "p75": 75.0, "p50": 50.0, "p25": 25.0, "p5": 5.0, "p1": 1.0}
+
+
+def level_statistics(x: np.ndarray, fs: float, block_len: int, hop: int | None = None,
+                     keys=STAT_KEYS, chunk_samples: int = 4_000_000):
+    """Maximum, percentiles and minimum of |x| per block in dBFS (framing as in :func:`rms_track`).
+
+    Returns (block centre times in s, {key: level in dBFS}); a magnitude of 0 gives ``FLOOR_DB``.
+    Works in chunks, so that long files need little extra memory.
+    """
+    hop = block_len if hop is None else hop
+    x = np.asarray(x, dtype=np.float32)
+    if len(x) < block_len:
+        return np.zeros(0), {k: np.zeros(0) for k in keys}
+    starts = np.arange(0, len(x) - block_len + 1, hop)
+    view = np.lib.stride_tricks.sliding_window_view(x, block_len)
+    qkeys = [k for k in keys if k in STAT_PERCENT]
+    qs = np.array([STAT_PERCENT[k] for k in qkeys]) / 100.0
+    out = {k: np.empty(len(starts)) for k in keys}
+    per_chunk = max(1, chunk_samples // block_len)
+    for i in range(0, len(starts), per_chunk):
+        a = np.abs(view[starts[i:i + per_chunk]])
+        sl = slice(i, i + len(a))
+        if "max" in out:
+            out["max"][sl] = a.max(axis=1)
+        if "min" in out:
+            out["min"][sl] = a.min(axis=1)
+        if qkeys:
+            q = np.quantile(a, qs, axis=1)
+            for k, row in zip(qkeys, q):
+                out[k][sl] = row
+    floor = 10 ** (FLOOR_DB / 20)
+    t = (starts + block_len / 2) / fs
+    return t, {k: 20.0 * np.log10(np.maximum(v, floor)) for k, v in out.items()}

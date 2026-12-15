@@ -365,13 +365,13 @@ def test_rms_calibration_and_reference(win):
     assert st.cal_dbfs == pytest.approx(-6.02, abs=0.01)
     _, lv = row.curve.getData()
     assert np.allclose(lv, 94.0, atol=0.02)
-    assert "dB SPL" in row.plot.getAxis("left").labelText
+    assert "dB SPL" in row.plot.getAxis("left").labelText or "dB SPL" in row.plot.getAxis("left").labelUnits
     # the reference keeps its physical level: -18 dBFS = 94 - 6.02 + ... dB SPL
     assert row.ref_line.value() == pytest.approx(-18.0 + 94.0 + 6.02, abs=0.01)
     assert row.spin_ref.suffix().strip() == "dB SPL"
     # the y range moved along with the offset
     lo, hi = row.plot.getPlotItem().vb.viewRange()[1]
-    assert lo == pytest.approx(-80 + 100.02, abs=0.05) and hi == pytest.approx(3 + 100.02, abs=0.05)
+    assert lo == pytest.approx(-105 + 100.02, abs=0.05) and hi == pytest.approx(3 + 100.02, abs=0.05)
     row.chk_cal.setChecked(False)
     _, lv = row.curve.getData()
     assert np.allclose(lv, -6.02, atol=0.02) and row.ref_line.value() == pytest.approx(-18.0)
@@ -403,3 +403,27 @@ def test_black_position_line_always_visible(win):
     win._tick()
     assert line.isVisible() and line.value() == pytest.approx(1.0)             # stopped: back at the cursor
     assert win.overview.playhead.isVisible()
+
+
+def test_rms_statistics_curves_and_floor(win, qtbot):
+    row = win.rows["rms"]
+    win.channel_actions["left"].trigger()
+    qtbot.waitUntil(lambda: row._stats is not None, timeout=5000)
+    vis = {k for k, c in row.stat_curves.items() if c.isVisible()}
+    assert vis == {"max", "p99", "p75", "p50", "p25", "p5", "p1", "min"}        # all shown by default
+    _, mx = row.stat_curves["max"].getData()
+    assert np.allclose(mx, -6.02, atol=0.02)
+    _, mn = row.stat_curves["min"].getData()
+    assert np.allclose(mn, -100.0)                 # minimum |x| = 0 for a sine through zero: at the floor
+    row.spin_floor.setValue(-140)
+    _, mn = row.stat_curves["min"].getData()
+    assert np.all(mn >= -140) and np.all(mn < -100)
+    row.set_statistic_visible("p1", False)
+    assert not row.stat_curves["p1"].isVisible()
+    legend = row.legend.text()
+    assert "1 %" not in legend and "RMS" in legend and "Max" in legend and "Min" in legend
+    # calibration shifts all curves and the floor
+    win.state.set_calibration(True, dbfs=-20.0, level=94.0)
+    _, mx = row.stat_curves["max"].getData()
+    assert np.allclose(mx, -6.02 + 114.0, atol=0.02)
+    assert row.spin_floor.value() == pytest.approx(-140 + 114)

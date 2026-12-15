@@ -109,3 +109,25 @@ def test_log_frequency_grid_keeps_values_at_bins():
     assert grid[0] == pytest.approx(46.875) and grid[-1] == pytest.approx(f[-1])
     assert np.allclose(np.diff(np.log(grid)), np.log(grid[1] / grid[0]))   # equal steps on a log axis
     assert np.allclose(lv[0], np.interp(grid, f, level[0]))
+
+
+def test_level_statistics_of_a_sine():
+    from audioanalyzer.dsp.level import level_statistics
+    x = sine(1000, FS, 1.0)                      # peak 0.5, 48 samples per period
+    t, st = level_statistics(x, FS, 4800)        # 0.1 s blocks = 100 periods
+    assert len(t) == 10
+    assert np.allclose(st["max"], 20 * np.log10(0.5), atol=0.01)
+    # |sin| over a period: P(|sin| < s) = 2/pi * arcsin(s)  ->  percentile p at s = sin(p * pi/2)
+    for key, p in (("p50", 0.5), ("p25", 0.25), ("p75", 0.75)):
+        assert np.allclose(st[key], 20 * np.log10(0.5 * np.sin(p * np.pi / 2)), atol=0.15), key
+    assert np.all(st["min"] < -100)                # the sine passes through zero (sample exactly 0)
+    order = [st[k] for k in ("max", "p99", "p75", "p50", "p25", "p5", "p1", "min")]
+    assert all(np.all(a >= b) for a, b in zip(order, order[1:]))
+
+
+def test_level_statistics_chunking_gives_same_result():
+    from audioanalyzer.dsp.level import level_statistics
+    x = np.random.default_rng(6).normal(0, 0.1, 100_000)
+    _, a = level_statistics(x, FS, 1000)
+    _, b = level_statistics(x, FS, 1000, chunk_samples=3000)
+    assert all(np.allclose(a[k], b[k]) for k in a)

@@ -106,6 +106,7 @@ class ViewState(QObject):
         self.set_block_at(audio.duration / 2)
 
     def _update_mono(self):
+        self.mono_version = getattr(self, "mono_version", 0) + 1     # lets tracks cache results per signal
         d = self.audio.data
         if d.shape[1] == 1:
             self.mono = d[:, 0]
