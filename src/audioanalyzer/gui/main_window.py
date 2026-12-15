@@ -121,10 +121,15 @@ class MainWindow(QMainWindow):
         tb.addWidget(self.sld_gain)
         self.lbl_gain_value = QLabel()
         tb.addWidget(self.lbl_gain_value)
-        self.chk_follow_block = QCheckBox()
-        self.chk_follow_block.setChecked(QSettings().value("playback/follow_block", True, bool))
-        self.chk_follow_block.toggled.connect(lambda on: QSettings().setValue("playback/follow_block", on))
-        tb.addWidget(self.chk_follow_block)
+        self.chk_follow_sel = QCheckBox()
+        self.chk_follow_sel.setChecked(QSettings().value("playback/follow_selection", True, bool))
+        self.chk_follow_sel.toggled.connect(lambda on: QSettings().setValue("playback/follow_selection", on))
+        tb.addWidget(self.chk_follow_sel)
+        # the selection changes continuously while it is dragged: follow it when it has been still for 150 ms
+        self._sel_timer = QTimer(self)
+        self._sel_timer.setSingleShot(True)
+        self._sel_timer.setInterval(150)
+        self._sel_timer.timeout.connect(self._on_selection_settled)
         self.chk_follow = QCheckBox()
         tb.addWidget(self.chk_follow)
         self.addToolBarBreak(Qt.ToolBarArea.TopToolBarArea)
@@ -237,10 +242,10 @@ class MainWindow(QMainWindow):
         self.cmb_channel.blockSignals(False)
         self.lbl_gain.setText("  " + self.tr("Volume:") + " ")
         self.chk_follow.setText(self.tr("View follows"))
-        self.chk_follow_block.setText(self.tr("Play follows block"))
-        self.chk_follow_block.setToolTip(self.tr(
-            "When a block is selected (click, arrow keys, overview): the cursor moves to its start, playback jumps "
-            "there, and a region that covers exactly the previous block moves along (loop block by block)"))
+        self.chk_follow_sel.setText(self.tr("Play follows selection"))
+        self.chk_follow_sel.setToolTip(self.tr(
+            "When the yellow selection changes, the cursor moves to its start and running playback jumps there. "
+            "If the selection is the selected block (key B), it moves along with the arrow keys: loop block by block"))
         self.menu_file.setTitle(self.tr("&File"))
         self.act_open.setText(self.tr("&Open…"))
         self.menu_recent.setTitle(self.tr("Open &recent"))
@@ -487,19 +492,25 @@ class MainWindow(QMainWindow):
             self.state.set_region(None)
 
     def _on_block_selected(self, index: int):
-        """Play follows block: cursor, playback position and a block-sized region move to the selected block."""
+        """If the selection is exactly the previous block ("block as selection", key B), it moves to the new block."""
         st = self.state
         if st.audio is None:
             return
         new = (index * st.stft.hop, index * st.stft.hop + st.stft.block_len)
         prev, self._prev_block = self._prev_block, new
-        if self._loading or not self.chk_follow_block.isChecked() or prev == new:
+        if self._loading or not self.chk_follow_sel.isChecked() or prev == new:
             return
         if st.region is not None and tuple(st.region) == prev:
-            st.set_region(new)                       # the looped block moves along
-        st.set_cursor(new[0])
+            st.set_region(new)
+
+    def _on_selection_settled(self):
+        """Play follows the selection: cursor to its start; running playback jumps there."""
+        st = self.state
+        if st.region is None or not self.chk_follow_sel.isChecked():
+            return
+        st.set_cursor(st.region[0])
         if self.output is not None and self.output.transport.playing:
-            self.output.transport.jump_to(new[0])
+            self.output.transport.jump_to(st.region[0])
 
     def block_as_region(self):
         if self.state.audio is None:
@@ -508,6 +519,8 @@ class MainWindow(QMainWindow):
         self.state.set_region((start, start + self.state.stft.block_len))
 
     def _on_region(self, region):
+        if region is not None and not self._loading:
+            self._sel_timer.start()
         if self.output is not None:
             self.output.transport.set_region(*(region if region is not None else (None,)))
         self._update_time_label()

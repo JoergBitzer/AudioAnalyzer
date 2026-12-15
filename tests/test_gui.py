@@ -164,7 +164,7 @@ def test_load_error_messages(win, write):
 
 def test_cursor_keys(win, qtbot):
     st = win.state
-    win.chk_follow_block.setChecked(False)        # here only the keys move the cursor
+    win.chk_follow_sel.setChecked(False)          # here only the keys move the cursor
     st.set_view(1.0, 2.0)
     st.set_block(100)
     qtbot.keyClick(win, Qt.Key.Key_2)            # no region yet: cursor stays
@@ -607,27 +607,32 @@ def test_hover_modes_mouse_below_off(win, qtbot):
     assert other.hover_mode == "off"
 
 
-def test_play_follows_block_selection(win, qtbot):
+def test_play_follows_selection_not_block(win, qtbot):
     st = win.state
-    assert st.cursor == 0                                   # loading does not move the cursor
-    win.sld_gain.setValue(0)
-    st.set_block(50)
     hop, n = st.stft.hop, st.stft.block_len
-    assert st.cursor == 50 * hop
-    win.block_as_region()
+    st.set_block(50)
+    assert st.cursor == 0                                   # a block alone does not move the cursor
+    win.sld_gain.setValue(0)
+    win.block_as_region()                                   # block as selection
+    qtbot.waitUntil(lambda: st.cursor == 50 * hop, timeout=1000)
     win.act_loop.setChecked(True)
     win.play()
     out = win.output
     out.null.render(3000)
-    qtbot.keyClick(win, Qt.Key.Key_Right)                   # next block: region, cursor and playback follow
-    assert st.region == (51 * hop, 51 * hop + n) and st.cursor == 51 * hop
+    qtbot.keyClick(win, Qt.Key.Key_Right)                   # next block: the selection moves, playback follows
+    assert st.region == (51 * hop, 51 * hop + n)
+    qtbot.waitUntil(lambda: st.cursor == 51 * hop, timeout=1000)
     y = out.null.render(2 * n)
     d = st.audio.data[:, 0]
     assert np.allclose(y[:n, 0], d[51 * hop:51 * hop + n], atol=1e-7)          # jumped at once
     assert np.allclose(y[n:, 0], d[51 * hop:51 * hop + n], atol=1e-7)          # and loops the new block
-    win.chk_follow_block.setChecked(False)
+    st.set_region((2 * FS, 3 * FS))                         # any new selection: cursor and playback follow
+    qtbot.waitUntil(lambda: st.cursor == 2 * FS, timeout=1000)
+    win.chk_follow_sel.setChecked(False)
     qtbot.keyClick(win, Qt.Key.Key_Right)
-    assert st.cursor == 51 * hop and st.region == (51 * hop, 51 * hop + n)       # switched off: nothing follows
+    st.set_region((FS, int(1.5 * FS)))
+    qtbot.wait(300)
+    assert st.cursor == 2 * FS                              # switched off: nothing follows
 
 
 def test_transport_jump_to_applies_pending_region():
