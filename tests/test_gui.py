@@ -561,3 +561,23 @@ def test_side_hover_in_log_mode_finds_the_level(win, qtbot):
     row._on_side_hover(row.side_plot.getPlotItem().vb.mapViewToScene(QPointF(-50, np.log10(1000.0))))
     text = row.side_hover.text()
     assert "B5" in text and "−6" in text, text
+
+
+def test_recent_files_menu(win, write):
+    first = win.state.audio.path
+    other = write("other.wav", sine(500, FS, 0.5), FS)
+    assert win.open_file(other)
+    assert win.recent_files()[:2] == [str(other.resolve()), str(first.resolve())]
+    win.open_file(first)                                  # opening again moves it to the top, no duplicate
+    assert win.recent_files()[:2] == [str(first.resolve()), str(other.resolve())]
+    win._fill_recent()
+    names = [a.text() for a in win.menu_recent.actions()]
+    assert "test.wav" in names[0] and "other.wav" in names[1]
+    win.menu_recent.actions()[1].trigger()                # open from the menu
+    assert win.state.audio.path.name == "other.wav"
+    other.unlink()
+    win._fill_recent()
+    missing = [a for a in win.menu_recent.actions() if "other.wav" in a.text()][0]
+    assert not missing.isEnabled()
+    [a for a in win.menu_recent.actions() if a.text() in ("Clear list", "Liste leeren")][0].trigger()
+    assert win.recent_files() == []

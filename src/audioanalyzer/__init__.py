@@ -1,3 +1,3 @@
 """AudioAnalyzer: view and listen to audio files (waveform, spectrogram, block spectrum, level, looped playback)."""
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"

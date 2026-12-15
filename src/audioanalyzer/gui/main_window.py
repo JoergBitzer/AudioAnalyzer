@@ -130,6 +130,8 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
         self.menu_file = mb.addMenu("")
         self.act_open = self.menu_file.addAction("", self.open_dialog, QKeySequence.StandardKey.Open)
+        self.menu_recent = self.menu_file.addMenu("")
+        self.menu_recent.aboutToShow.connect(self._fill_recent)
         self.act_export = self.menu_file.addAction("", self.export_png)
         self.menu_file.addSeparator()
         self.act_quit = self.menu_file.addAction("", self.close, QKeySequence.StandardKey.Quit)
@@ -219,6 +221,7 @@ class MainWindow(QMainWindow):
         self.chk_follow.setText(self.tr("View follows"))
         self.menu_file.setTitle(self.tr("&File"))
         self.act_open.setText(self.tr("&Open…"))
+        self.menu_recent.setTitle(self.tr("Open &recent"))
         self.act_export.setText(self.tr("Export view as PNG…"))
         self.act_quit.setText(self.tr("&Quit"))
         self.menu_view.setTitle(self.tr("&View"))
@@ -263,6 +266,39 @@ class MainWindow(QMainWindow):
             self.state.block_changed.emit(self.state.block)
 
     # ------------------------------------------------------------------ files
+    RECENT_MAX = 12
+
+    @staticmethod
+    def recent_files() -> list[str]:
+        files = QSettings().value("recent_files", [], list) or []
+        return [str(f) for f in files][:MainWindow.RECENT_MAX]
+
+    def _remember(self, path):
+        p = str(Path(path).resolve())
+        files = [f for f in self.recent_files() if f != p]
+        QSettings().setValue("recent_files", [p] + files[:self.RECENT_MAX - 1])
+
+    def _fill_recent(self):
+        """Fill the submenu when it opens: newest first; missing files are shown greyed out."""
+        m = self.menu_recent
+        m.clear()
+        files = self.recent_files()
+        if not files:
+            a = m.addAction(self.tr("(no files yet)"))
+            a.setEnabled(False)
+            return
+        for i, f in enumerate(files, 1):
+            p = Path(f)
+            a = m.addAction(f"&{i % 10}  {p.name}" if i <= 10 else p.name, lambda f=f: self.open_file(f))
+            a.setToolTip(f)
+            a.setStatusTip(f)
+            if not p.exists():
+                a.setEnabled(False)
+                a.setText(a.text() + "  " + self.tr("(not found)"))
+        m.setToolTipsVisible(True)
+        m.addSeparator()
+        m.addAction(self.tr("Clear list"), lambda: QSettings().setValue("recent_files", []))
+
     def open_dialog(self):
         start = QSettings().value("last_dir", str(Path.home()), str)
         path, _ = QFileDialog.getOpenFileName(self, self.tr("Open audio file"), start, FILE_FILTER)
@@ -281,6 +317,7 @@ class MainWindow(QMainWindow):
             return False
         self._close_output()
         self.state.set_audio(audio)
+        self._remember(path)
         self.retranslate()
         return True
 
