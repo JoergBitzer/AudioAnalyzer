@@ -15,6 +15,17 @@ APP_DIR=$(cd "${1:-$(dirname "$0")}" && pwd)
 EXE="$APP_DIR/AudioAnalyzer"
 [ -x "$EXE" ] || EXE=$(command -v audioanalyzer)       # pip installation
 mkdir -p "$APPS" "$ICONS"
+# Keep the current default programs: a new entry in the user's application folder would otherwise become the
+# default for audio types that have no explicit default yet. Pin today's default (as the file manager sees it).
+if command -v gio >/dev/null; then
+  for m in $(sed -n 's/^MimeType=//p' "$APP_DIR/audioanalyzer.desktop" | tr ';' ' '); do
+    current=$(gio mime "$m" 2>/dev/null | sed -n '1s/.*: //p')
+    case "$current" in
+      ""|audioanalyzer.desktop) ;;
+      *) gio mime "$m" "$current" >/dev/null 2>&1 || true ;;
+    esac
+  done
+fi
 sed "s|^Exec=.*|Exec=\"$EXE\" %f|" "$APP_DIR/audioanalyzer.desktop" > "$APPS/audioanalyzer.desktop"
 cp "$APP_DIR/audioanalyzer.svg" "$ICONS/audioanalyzer.svg"
 update-desktop-database "$APPS" 2>/dev/null || true

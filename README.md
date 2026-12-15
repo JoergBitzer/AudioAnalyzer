@@ -4,13 +4,13 @@
 
 **English:** A free tool to view and listen to audio files: waveform, spectrogram with block spectrum, level over time and looped playback. Developed alongside the course *Signal Processing 2* at Jade University of Applied Sciences; runs on Linux, Windows and macOS. User interface in English and German.
 
-**Stand / Status:** 0.12.0, auf dem Weg zu 1.0 / on the way to 1.0. Planung / plan: [planAA.md](planAA.md) (Deutsch).
+**Stand / Status:** 0.12.1, auf dem Weg zu 1.0 / on the way to 1.0. Planung / plan: [planAA.md](planAA.md) (Deutsch).
 
 ## Fertige Pakete / Ready-made packages
 
 Ab Version 1.0 auf der Seite *Releases* / from version 1.0 on the *Releases* page:
 
-- **Linux:** `AudioAnalyzer-<version>-linux-x86_64.tar.gz` entpacken, `AudioAnalyzer/AudioAnalyzer` starten. „Öffnen mit …“ im Dateimanager / "Open with" in the file manager: `AudioAnalyzer/install_desktop_entry.sh` (nur für den eigenen Benutzer / current user only; rückgängig / undo: `--remove`).
+- **Linux:** `AudioAnalyzer-<version>-linux-x86_64.tar.gz` entpacken, `AudioAnalyzer/AudioAnalyzer` starten. „Öffnen mit …“ im Dateimanager / "Open with" in the file manager: `AudioAnalyzer/install_desktop_entry.sh` (nur für den eigenen Benutzer, die bisherigen Standardprogramme bleiben / current user only, existing default programs stay; rückgängig / undo: `--remove`).
 - **Windows:** `AudioAnalyzer-<version>-windows-setup.exe` (ohne Administratorrechte / no admin rights needed); trägt „Öffnen mit“ für WAV, FLAC, MP3, OGG ein / adds "Open with" for WAV, FLAC, MP3, OGG.
 - **macOS:** `AudioAnalyzer-<version>-macos-<arch>.zip` entpacken; die App ist nicht signiert: beim ersten Start Rechtsklick → Öffnen / the app is not signed: first start with right-click → Open.
 
