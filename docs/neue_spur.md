@@ -2,7 +2,7 @@
 
 Diese Anleitung zeigt Schritt für Schritt, wie Sie dem AudioAnalyzer eine eigene **Merkmalsspur** hinzufügen, also eine Zeile im Spurenbereich, die einen aus dem Signal berechneten Wert über der Zeit zeigt. Das Beispiel ist eine Spur **„Clipping und Lücken“**: Sie zeigt, wo ein Signal übersteuert ist und wo es digitale Stille (Aussetzer) enthält. Der Git-Ablauf vom ersten Klonen bis zum Pull Request ist mit beschrieben.
 
-Die fertige Lösung des Beispiels liegt im Branch `beispiel/clip-luecken-spur`; alle Codeblöcke unten sind aus diesem Branch übernommen und laufen mit den Tests durch.
+Die fertige Lösung des Beispiels liegt im Branch `beispiel/clip-luecken-spur` (nur dort, sie wird nicht nach main übernommen); alle Codeblöcke unten sind aus diesem Branch übernommen und laufen mit den Tests durch.
 
 **Voraussetzungen:** Python ≥ 3.12, Git, ein GitHub-Konto (für den Pull Request), Grundkenntnisse in numpy. Qt-Kenntnisse brauchen Sie nicht: Alles, was mit Fenstern zu tun hat, erledigt die Basisklasse.
 

@@ -237,7 +237,7 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 | 1.2 | Spur Stereo: Korrelationsgrad über der Zeit, Laufzeitversatz (KKF), Polarität; Goniometer | Woche 2 (Korrelation) |
 | 1.3 | Gemitteltes Spektrum (Welch) in dBFS und dBFS/Hz, Rauschboden | Wochen 3–4 (LDS, Schätzung) |
 | Wunsch | **Wellenform-Werkzeuge:** Zeitabstand messen (zwei Marken, Anzeige $\Delta t$ und $1/\Delta t$, z. B. für Periodendauer und Grundfrequenz); Bereich an Nulldurchgängen einrasten (klickfreie Schleifen); Maus-Anzeige mit Zeit und Amplitude. Noch nicht eingeplant, teils mögliche Aufgaben für Studierende (D12) | Wochen 1–2 |
-| Beispiel | Spur „Clipping und Lücken“ (Beispiel der Anleitung `docs/neue_spur.md`, Branch `beispiel/clip-luecken-spur`) | Woche 1 |
+| Beispiel | Spur „Clipping und Lücken“ (Beispiel der Anleitung `docs/neue_spur.md`, Branch `beispiel/clip-luecken-spur`). Bleibt auf dem Branch und kommt **nicht** nach main (Entscheidung 15.12.2026) | Woche 1 |
 | später | ffmpeg-Weg, längere Dateien, Mehrkanal; Terz/Oktave, Lautheit, GCC-PHAT, Grundfrequenz | nach Klärung |
 
 ## 10 Arbeitsplan bis 1.0
