@@ -6,9 +6,10 @@ Every lane in ``LANES`` appears below the built-in tracks, in this order. To add
 from __future__ import annotations
 
 from .base import Curve, FeatureLane, LaneResult
+from .clip_gap import ClipGapLane
 
 LANES: list[type[FeatureLane]] = [
-    # e.g.: ClipGapLane,
+    ClipGapLane,
 ]
 
 __all__ = ["LANES", "Curve", "FeatureLane", "LaneResult"]

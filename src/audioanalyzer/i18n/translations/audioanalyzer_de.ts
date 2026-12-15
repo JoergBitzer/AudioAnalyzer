@@ -44,6 +44,64 @@
     </message>
 </context>
 <context>
+    <name>ClipGapLane</name>
+    <message>
+        <location filename="../../lanes/clip_gap.py" line="31"/>
+        <source>Clipping and gaps</source>
+        <translation>Clipping und Lücken</translation>
+    </message>
+    <message>
+        <location filename="../../lanes/clip_gap.py" line="34"/>
+        <source>Share per block</source>
+        <translation>Anteil je Block</translation>
+    </message>
+    <message>
+        <location filename="../../lanes/clip_gap.py" line="45"/>
+        <source>clipped</source>
+        <translation>übersteuert (Clipping)</translation>
+    </message>
+    <message>
+        <location filename="../../lanes/clip_gap.py" line="46"/>
+        <source>gap (digital silence)</source>
+        <translation>Lücke (digitale Stille)</translation>
+    </message>
+    <message>
+        <location filename="../../lanes/clip_gap.py" line="47"/>
+        <source>{n} clipping events, {s} samples</source>
+        <translation>{n} Clipping-Ereignisse, {s} Abtastwerte</translation>
+    </message>
+    <message>
+        <location filename="../../lanes/clip_gap.py" line="49"/>
+        <source>first at {t} s</source>
+        <translation>erstes bei {t} s</translation>
+    </message>
+    <message>
+        <location filename="../../lanes/clip_gap.py" line="50"/>
+        <source>{n} gaps ≥ {d} ms</source>
+        <translation>{n} Lücken ≥ {d} ms</translation>
+    </message>
+    <message>
+        <location filename="../../lanes/clip_gap.py" line="53"/>
+        <source>longest {d} ms at {t} s</source>
+        <translation>längste {d} ms bei {t} s</translation>
+    </message>
+    <message>
+        <location filename="../../lanes/clip_gap.py" line="55"/>
+        <source>threshold |x| ≥ {th}</source>
+        <translation>Schwelle |x| ≥ {th}</translation>
+    </message>
+    <message>
+        <location filename="../../lanes/clip_gap.py" line="59"/>
+        <source>Clipping threshold</source>
+        <translation>Clipping-Schwelle</translation>
+    </message>
+    <message>
+        <location filename="../../lanes/clip_gap.py" line="64"/>
+        <source>Shortest gap</source>
+        <translation>Kürzeste Lücke</translation>
+    </message>
+</context>
+<context>
     <name>FeatureLane</name>
     <message>
         <location filename="../../lanes/base.py" line="135"/>
