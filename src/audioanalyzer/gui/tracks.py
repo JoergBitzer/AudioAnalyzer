@@ -171,15 +171,20 @@ class TimeInteraction(QObject):
 
     DRAG_PIXELS = 4
 
-    def __init__(self, plot: TimePlot, scroll: QScrollArea | None, axis_wheel=None, amplitude_zoom=False):
+    def __init__(self, plot: TimePlot, scroll: QScrollArea | None, axis_wheel=None, amplitude_zoom=False,
+                 rect_zoom=None):
         """``axis_wheel(steps, modifiers, y_view)`` handles the wheel over the left axis (e.g. frequency zoom);
-        ``amplitude_zoom``: Ctrl + Shift + wheel zooms the y axis (waveform displays)."""
+        ``amplitude_zoom``: Ctrl + Shift + wheel zooms the y axis (waveform displays);
+        ``rect_zoom(t0, t1, y0, y1)``: Ctrl + drag draws a rectangle (time x y, in view coordinates) and hands it
+        over on release (spectrogram: frequency limits, region and view)."""
         super().__init__(plot)
         self.plot, self.scroll, self.state = plot, scroll, plot.state
         self.axis_wheel = axis_wheel
         self.amplitude_zoom = amplitude_zoom
+        self.rect_zoom = rect_zoom
         self._press = None
         self._dragging = False
+        self._rect = None                    # rubber band while Ctrl + dragging
         plot.viewport().installEventFilter(self)
 
     def eventFilter(self, obj, ev):
@@ -203,18 +208,30 @@ class TimeInteraction(QObject):
                 scroll_by_wheel(self.scroll, steps)
             return True
         if t == QEvent.Type.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton:
+            mods = ev.modifiers()
             self._press = (ev.position(), self.plot.time_at(ev.position()),
-                           bool(ev.modifiers() & Qt.KeyboardModifier.ShiftModifier))
+                           bool(mods & Qt.KeyboardModifier.ShiftModifier),
+                           self.rect_zoom is not None and bool(mods & Qt.KeyboardModifier.ControlModifier),
+                           self._view_point(ev.position()))
             self._dragging = False
             return True
         if t == QEvent.Type.MouseMove and self._press is not None:
             if not self._dragging and (ev.position() - self._press[0]).manhattanLength() > self.DRAG_PIXELS:
                 self._dragging = True
-            if self._dragging:
+            if self._dragging and self._press[3]:          # Ctrl: rectangle in time and frequency
+                self._draw_rect(self._press[4], self._view_point(ev.position()))
+            elif self._dragging:
                 fs = self.state.fs
                 self.state.set_region((self._press[1] * fs, self.plot.time_at(ev.position()) * fs))
             return True
         if t == QEvent.Type.MouseButtonRelease and self._press is not None:
+            if self._dragging and self._press[3]:
+                p0, p1 = self._press[4], self._view_point(ev.position())
+                self._remove_rect()
+                self._press = None
+                self._dragging = False
+                self.rect_zoom(min(p0.x(), p1.x()), max(p0.x(), p1.x()), min(p0.y(), p1.y()), max(p0.y(), p1.y()))
+                return True
             if not self._dragging:
                 if self._press[2]:                          # Shift + click: cursor
                     self.state.set_cursor(int(round(self._press[1] * self.state.fs)))
@@ -224,6 +241,24 @@ class TimeInteraction(QObject):
             self._dragging = False
             return True
         return False
+
+    def _view_point(self, pos) -> QPointF:
+        return self.plot.getPlotItem().vb.mapSceneToView(self.plot.mapToScene(pos.toPoint()))
+
+    def _draw_rect(self, p0: QPointF, p1: QPointF):
+        from PySide6.QtWidgets import QGraphicsRectItem
+        if self._rect is None:
+            self._rect = QGraphicsRectItem()
+            self._rect.setPen(pg.mkPen((255, 255, 255), width=2, style=Qt.PenStyle.DashLine))
+            self._rect.setBrush(pg.mkBrush(255, 255, 255, 40))
+            self._rect.setZValue(50)
+            self.plot.addItem(self._rect, ignoreBounds=True)
+        self._rect.setRect(QRectF(p0, p1).normalized())
+
+    def _remove_rect(self):
+        if self._rect is not None:
+            self.plot.removeItem(self._rect)
+            self._rect = None
 
 
 class TrackRow(QWidget):
@@ -484,7 +519,7 @@ class SpectrogramRow(TrackRow):
             lambda _vb, r: self.side_plot.setYRange(*r, padding=0))
         super().__init__(self.tr("Spectrogram and block spectrum"), self.plot, side, 360)
         self._build_controls()
-        TimeInteraction(self.plot, scroll, axis_wheel=self._freq_wheel)
+        TimeInteraction(self.plot, scroll, axis_wheel=self._freq_wheel, rect_zoom=self.zoom_to_rectangle)
         self.side_plot.viewport().installEventFilter(self)
         self._signals = _SpecSignals()
         self._signals.done.connect(self._on_done)
@@ -611,7 +646,8 @@ class SpectrogramRow(TrackRow):
         self.btn_f_reset.setToolTip(self.tr("Whole frequency range"))
         self.btn_db_reset.setText("↺")
         self.btn_db_reset.setToolTip(self.tr("Colour range −120 … 0 dBFS"))
-        tip = self.tr("Wheel over the frequency axis or the block spectrum: zoom frequency; Shift + wheel: move")
+        tip = self.tr("Wheel over the frequency axis or the block spectrum: zoom frequency; Shift + wheel: move. "
+                      "Ctrl + drag in the spectrogram: rectangle = frequency range, region and view")
         self.spin_f_lo.setToolTip(tip)
         self.spin_f_hi.setToolTip(tip)
         dtip = self.tr("Drag the two handles of the colour bar, or type the values")
@@ -673,6 +709,17 @@ class SpectrogramRow(TrackRow):
         else:
             self.plot.setYRange(lo, hi, padding=0)
         self._sync_freq_controls()
+
+    def zoom_to_rectangle(self, t0: float, t1: float, y0: float, y1: float):
+        """Ctrl + drag: the rectangle becomes the frequency range, the region and the view."""
+        st = self.state
+        if self.log_freq:
+            y0, y1 = 10 ** y0, 10 ** y1
+        self.set_frequency_range(y0, y1)
+        t0, t1 = max(t0, 0.0), min(t1, st.duration)
+        if t1 - t0 >= st.MIN_VIEW_S:
+            st.set_region((int(round(t0 * st.fs)), int(round(t1 * st.fs))))
+            st.set_view(t0, t1)
 
     def reset_frequency_range(self):
         self.set_frequency_range(self._f_min(), self._nyquist())

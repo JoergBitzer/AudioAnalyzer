@@ -489,3 +489,34 @@ def test_colour_map_is_saved(win, qtbot):
 def test_colour_map_from_context_menu_updates_view_menu(win):
     win.rows["spectrogram"].set_colormap("gray")
     assert win.cmap_actions["gray"].isChecked() and not win.cmap_actions["plasma"].isChecked()
+
+
+@pytest.mark.parametrize("log", [False, True])
+def test_ctrl_drag_in_spectrogram_zooms_frequency_and_sets_region_and_view(win, qtbot, log):
+    row = win.rows["spectrogram"]
+    row.set_log_frequency(log)
+    plot = row.plot
+    vb = plot.getPlotItem().vb
+
+    def at(t_s, f_hz):
+        y = np.log10(f_hz) if log else f_hz
+        return plot.mapFromScene(vb.mapViewToScene(QPointF(t_s, y)))
+
+    vp = plot.viewport()
+    ctrl = Qt.KeyboardModifier.ControlModifier
+    qtbot.mousePress(vp, Qt.MouseButton.LeftButton, ctrl, at(1.0, 2000))
+    qtbot.mouseMove(vp, at(1.5, 1000))
+    qtbot.mouseMove(vp, at(2.0, 500))
+    from audioanalyzer.gui.tracks import TimeInteraction
+    inter = row.plot.findChild(TimeInteraction)
+    assert inter._rect is not None and inter._rect.isVisible()             # rubber band while dragging
+    qtbot.mouseRelease(vp, Qt.MouseButton.LeftButton, ctrl, at(2.0, 500))
+    lo, hi = row.f_range
+    # mouse positions are whole pixels: on the linear axis one pixel is about 24 kHz / plot height
+    tol = 2 * (FS / 2) / row.plot.getPlotItem().vb.height() if not log else 0.03 * 500
+    assert lo == pytest.approx(500, abs=tol) and hi == pytest.approx(2000, abs=max(tol, 0.03 * 2000))
+    s, e = win.state.view
+    assert s == pytest.approx(1.0, abs=0.01) and e == pytest.approx(2.0, abs=0.01)
+    a, b = win.state.region
+    assert a / FS == pytest.approx(1.0, abs=0.01) and b / FS == pytest.approx(2.0, abs=0.01)
+    assert inter._rect is None                                              # rubber band removed

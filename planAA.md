@@ -82,6 +82,7 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 | Umschalt + Klick | Cursor setzen |
 | 1, 2, 3, 4 | Cursor an den Anfang der Datei / des Bereichs / der Ansicht / des Blocks |
 | Mausrad über Frequenzachse oder Blockspektrum | Frequenz zoomen (Umschalt: verschieben) |
+| Strg + Ziehen im Spektrogramm | Rechteck aufziehen: seine Frequenzgrenzen werden der Frequenzbereich, seine Zeitgrenzen der Bereich (gelb) und die Ansicht |
 | ← / → | vorheriger / nächster Block (die Ansicht läuft mit) |
 | Strg + Umschalt + Mausrad | Amplitudenachse zoomen (symmetrisch um 0, bis ±10⁻⁵ ≈ −100 dBFS) – in allen Wellenformdarstellungen: Übersicht, Wellenform, gewählter Block; zurück über das Kontextmenü |
 | Klick in eine Spur | Block wählen; „Gewählter Block“, „Blockspektrum“ und Kennwerte folgen |
