@@ -8,6 +8,8 @@
 
 ## Fertige Pakete / Ready-made packages
 
+**Anleitung / user guide:** [docs/anleitung.md](docs/anleitung.md) – Installation, Bedienung, Rezepte, Probleme und Lösungen (Deutsch).
+
 Ab Version 1.0 auf der Seite *Releases* / from version 1.0 on the *Releases* page:
 
 - **Linux:** `AudioAnalyzer-<version>-linux-x86_64.tar.gz` entpacken, `AudioAnalyzer/AudioAnalyzer` starten. „Öffnen mit …“ im Dateimanager / "Open with" in the file manager: `AudioAnalyzer/install_desktop_entry.sh` (nur für den eigenen Benutzer, die bisherigen Standardprogramme bleiben / current user only, existing default programs stay; rückgängig / undo: `--remove`).

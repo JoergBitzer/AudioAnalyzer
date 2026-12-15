@@ -242,7 +242,7 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 
 ## 10 Arbeitsplan bis 1.0
 
-**Stand 2026-12-15 (Version 0.11.1):** Schritte 1–6 sind umgesetzt, 97 Tests laufen ohne Bildschirm und Soundkarte. Die Wiedergabe über die Soundkarte ist programmiert, aber noch nicht am Gerät gehört und gemessen (F12: Abgleich der Abspielmarke). Offen: Schritt 7 für Windows und macOS (in der CI, noch nicht gelaufen), Schritt 8.
+**Stand 2026-12-15 (Version 0.19.0):** Schritte 1–7 sind umgesetzt, 129 Tests laufen ohne Bildschirm und Soundkarte, die CI ist auf Linux, Windows und macOS grün (Tests mit Python 3.12 und 3.13, Pakete). Testversion für alle drei Systeme: Vorabversion v0.17.1 auf GitHub. Schritt 8: Anleitung für Studierende in [docs/anleitung.md](docs/anleitung.md). **Offen vor 1.0.0:** am Gerät prüfen: F12 (Abgleich der Abspielmarke), F10 („Öffnen mit …“ in Explorer und Finder), Installation unter Windows und macOS nach der Anleitung; danach Release 1.0.0. Die älteren Absätze unten beschreiben den Weg dorthin.
 
 **Schritt 7, Stand 0.12.0:** `tools/build_package.sh` baut mit PyInstaller (`packaging/audioanalyzer.spec`) und prüft das Ergebnis mit `--self-test` (Fenster, Datei, Audiobibliothek). **Linux** lokal gebaut und geprüft: tar.gz 125 MB, WAV/FLAC/OGG/MP3, PortAudio im Paket; `install_desktop_entry.sh` trägt „Öffnen mit …“ für den eigenen Benutzer ein (in einem Testordner geprüft, `desktop-file-validate` ohne Fehler). Für eine breitere Verträglichkeit baut die CI das Linux-Paket auf Ubuntu 22.04 (ältere glibc). **Windows:** Inno-Setup-Installer ohne Administratorrechte mit „Öffnen mit“-Einträgen (`packaging/windows/audioanalyzer.iss`). **macOS:** `.app` mit `CFBundleDocumentTypes`, als zip. Windows und macOS werden nur von der CI gebaut (`.github/workflows/package.yml`, auf Anforderung oder bei einem Release); dort noch nicht gelaufen.
 
@@ -257,7 +257,7 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 5. **Wiedergabe in der Oberfläche:** `sounddevice`, Abspielmarke, Transportleiste (F12).
 6. **Leistung:** 10 min Stereo (F8).
 7. **Verteilung:** PyInstaller-Pakete, „Öffnen mit …“, Installer (F9, F10); Export (F11).
-8. **Version 1.0.0:** Anleitung für Studierende, Release auf GitHub.
+8. **Version 1.0.0:** Anleitung für Studierende ([docs/anleitung.md](docs/anleitung.md), Bildschirmfotos aus `tools/make_guide_screenshots.py`), Release auf GitHub.
 
 ## 11 Offene Fragen
 
