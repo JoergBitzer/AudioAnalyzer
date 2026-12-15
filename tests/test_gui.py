@@ -164,6 +164,7 @@ def test_load_error_messages(win, write):
 
 def test_cursor_keys(win, qtbot):
     st = win.state
+    win.chk_follow_block.setChecked(False)        # here only the keys move the cursor
     st.set_view(1.0, 2.0)
     st.set_block(100)
     qtbot.keyClick(win, Qt.Key.Key_2)            # no region yet: cursor stays
@@ -604,3 +605,40 @@ def test_hover_modes_mouse_below_off(win, qtbot):
     other = SpectrogramRow(st, None)                 # the choice is saved
     qtbot.addWidget(other)
     assert other.hover_mode == "off"
+
+
+def test_play_follows_block_selection(win, qtbot):
+    st = win.state
+    assert st.cursor == 0                                   # loading does not move the cursor
+    win.sld_gain.setValue(0)
+    st.set_block(50)
+    hop, n = st.stft.hop, st.stft.block_len
+    assert st.cursor == 50 * hop
+    win.block_as_region()
+    win.act_loop.setChecked(True)
+    win.play()
+    out = win.output
+    out.null.render(3000)
+    qtbot.keyClick(win, Qt.Key.Key_Right)                   # next block: region, cursor and playback follow
+    assert st.region == (51 * hop, 51 * hop + n) and st.cursor == 51 * hop
+    y = out.null.render(2 * n)
+    d = st.audio.data[:, 0]
+    assert np.allclose(y[:n, 0], d[51 * hop:51 * hop + n], atol=1e-7)          # jumped at once
+    assert np.allclose(y[n:, 0], d[51 * hop:51 * hop + n], atol=1e-7)          # and loops the new block
+    win.chk_follow_block.setChecked(False)
+    qtbot.keyClick(win, Qt.Key.Key_Right)
+    assert st.cursor == 51 * hop and st.region == (51 * hop, 51 * hop + n)       # switched off: nothing follows
+
+
+def test_transport_jump_to_applies_pending_region():
+    x = np.arange(10000, dtype=np.float32)
+    t = Transport(x, FS)
+    t.gain_db = 0
+    t.loop = True
+    t.set_region(0, 100)
+    t.play()
+    NullOutput(t, 10).render(30)
+    t.set_region(5000, 5100)                                # pending until the next pass ...
+    t.jump_to(5000)                                         # ... but a jump applies it at once
+    y = NullOutput(t, 50).render(150)
+    assert np.array_equal(y[:, 0], np.tile(x[5000:5100], 2)[:150])

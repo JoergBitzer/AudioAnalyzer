@@ -72,6 +72,9 @@ class MainWindow(QMainWindow):
         self.timer.timeout.connect(self._tick)
         self.state.region_changed.connect(self._on_region)
         self.state.cursor_changed.connect(self._on_cursor)
+        self.state.block_changed.connect(self._on_block_selected)
+        self._prev_block = None              # (start, end) in samples of the previously selected block
+        self._loading = False
         self.state.a4_changed.connect(lambda _hz: self.retranslate())
         self.retranslate()
 
@@ -118,6 +121,10 @@ class MainWindow(QMainWindow):
         tb.addWidget(self.sld_gain)
         self.lbl_gain_value = QLabel()
         tb.addWidget(self.lbl_gain_value)
+        self.chk_follow_block = QCheckBox()
+        self.chk_follow_block.setChecked(QSettings().value("playback/follow_block", True, bool))
+        self.chk_follow_block.toggled.connect(lambda on: QSettings().setValue("playback/follow_block", on))
+        tb.addWidget(self.chk_follow_block)
         self.chk_follow = QCheckBox()
         tb.addWidget(self.chk_follow)
         self.addToolBarBreak(Qt.ToolBarArea.TopToolBarArea)
@@ -230,6 +237,10 @@ class MainWindow(QMainWindow):
         self.cmb_channel.blockSignals(False)
         self.lbl_gain.setText("  " + self.tr("Volume:") + " ")
         self.chk_follow.setText(self.tr("View follows"))
+        self.chk_follow_block.setText(self.tr("Play follows block"))
+        self.chk_follow_block.setToolTip(self.tr(
+            "When a block is selected (click, arrow keys, overview): the cursor moves to its start, playback jumps "
+            "there, and a region that covers exactly the previous block moves along (loop block by block)"))
         self.menu_file.setTitle(self.tr("&File"))
         self.act_open.setText(self.tr("&Open…"))
         self.menu_recent.setTitle(self.tr("Open &recent"))
@@ -331,7 +342,11 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, self.tr("Cannot open file"), self.load_error_text(exc))
             return False
         self._close_output()
-        self.state.set_audio(audio)
+        self._loading = True                     # the first block selection must not move the cursor
+        try:
+            self.state.set_audio(audio)
+        finally:
+            self._loading = False
         self._remember(path)
         self.retranslate()
         return True
@@ -470,6 +485,21 @@ class MainWindow(QMainWindow):
                 self._show_position()
         elif self.state.region is not None:
             self.state.set_region(None)
+
+    def _on_block_selected(self, index: int):
+        """Play follows block: cursor, playback position and a block-sized region move to the selected block."""
+        st = self.state
+        if st.audio is None:
+            return
+        new = (index * st.stft.hop, index * st.stft.hop + st.stft.block_len)
+        prev, self._prev_block = self._prev_block, new
+        if self._loading or not self.chk_follow_block.isChecked() or prev == new:
+            return
+        if st.region is not None and tuple(st.region) == prev:
+            st.set_region(new)                       # the looped block moves along
+        st.set_cursor(new[0])
+        if self.output is not None and self.output.transport.playing:
+            self.output.transport.jump_to(new[0])
 
     def block_as_region(self):
         if self.state.audio is None:

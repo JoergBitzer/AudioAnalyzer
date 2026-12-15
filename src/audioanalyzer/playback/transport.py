@@ -151,6 +151,16 @@ class Transport:
         self._start_pos = self._pos
         self._paused = False
 
+    def jump_to(self, file_sample: float):
+        """Continue playing at ``file_sample`` right away (e.g. the next block was selected). A region change that
+        waits for the next loop pass is applied now; stop returns to this position."""
+        if self._pending is not None:
+            self._region = self._pending[0]
+            self._pending = None
+        self._pos = int(np.clip(self._to_out(file_sample), 0, len(self._play)))
+        self._start_pos = self._pos
+        self._xfade_left = 0
+
     def set_region(self, start: int | None, end: int | None = None):
         """Select a region (file samples) or clear it with ``set_region(None)``.
 

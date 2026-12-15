@@ -46,325 +46,335 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../../gui/main_window.py" line="205"/>
+        <location filename="../../gui/main_window.py" line="212"/>
         <source>AudioAnalyzer {v}</source>
         <translation>AudioAnalyzer {v}</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="207"/>
+        <location filename="../../gui/main_window.py" line="214"/>
         <source>Play from the cursor (Space)</source>
         <translation>Ab dem Cursor abspielen (Leertaste)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="208"/>
+        <location filename="../../gui/main_window.py" line="215"/>
         <source>Pause (Space)</source>
         <translation>Pause (Leertaste)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="209"/>
+        <location filename="../../gui/main_window.py" line="216"/>
         <source>Stop, back to the cursor (Esc); when stopped: clear the region</source>
         <translation>Stopp, zurück zum Cursor (Esc); im Stillstand: Bereich aufheben</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="210"/>
+        <location filename="../../gui/main_window.py" line="217"/>
         <source>Loop the region (L)</source>
         <translation>Bereich in Schleife (L)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="211"/>
+        <location filename="../../gui/main_window.py" line="218"/>
         <source>Selected block as region (B)</source>
         <translation>Gewählten Block als Bereich (B)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="212"/>
+        <location filename="../../gui/main_window.py" line="219"/>
         <source>Previous block (←)</source>
         <translation>Vorheriger Block (←)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="213"/>
+        <location filename="../../gui/main_window.py" line="220"/>
         <source>Next block (→)</source>
         <translation>Nächster Block (→)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="214"/>
+        <location filename="../../gui/main_window.py" line="221"/>
         <source>Cursor (playback start)</source>
         <translation>Cursor (Startpunkt der Wiedergabe)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="215"/>
+        <location filename="../../gui/main_window.py" line="222"/>
         <source>To the start of the file (1)</source>
         <translation>An den Anfang der Datei (1)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="216"/>
+        <location filename="../../gui/main_window.py" line="223"/>
         <source>To the start of the region (2)</source>
         <translation>An den Anfang des Bereichs (2)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="217"/>
+        <location filename="../../gui/main_window.py" line="224"/>
         <source>To the start of the view (3)</source>
         <translation>An den Anfang der Ansicht (3)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="218"/>
+        <location filename="../../gui/main_window.py" line="225"/>
         <source>To the start of the selected block (4)</source>
         <translation>An den Anfang des gewählten Blocks (4)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="219"/>
+        <location filename="../../gui/main_window.py" line="226"/>
         <source>Shift + click in a track or the overview sets the cursor</source>
         <translation>Umschalt + Klick in eine Spur oder die Übersicht setzt den Cursor</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="220"/>
+        <location filename="../../gui/main_window.py" line="227"/>
         <source>5 ms crossfade</source>
         <translation>5 ms Überblendung</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="221"/>
+        <location filename="../../gui/main_window.py" line="228"/>
         <source>Playback:</source>
         <translation>Wiedergabe:</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="225"/>
+        <location filename="../../gui/main_window.py" line="232"/>
         <source>Stereo</source>
         <translation>Stereo</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="225"/>
+        <location filename="../../gui/main_window.py" line="232"/>
         <source>Left only</source>
         <translation>nur links</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="226"/>
+        <location filename="../../gui/main_window.py" line="233"/>
         <source>Right only</source>
         <translation>nur rechts</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="226"/>
+        <location filename="../../gui/main_window.py" line="233"/>
         <source>Mono (L+R)/2</source>
         <translation>Mono (L+R)/2</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="227"/>
+        <location filename="../../gui/main_window.py" line="234"/>
         <source>Side (L−R)/2</source>
         <translation>Seite (L−R)/2</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="231"/>
+        <location filename="../../gui/main_window.py" line="238"/>
         <source>Volume:</source>
         <translation>Lautstärke:</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="232"/>
+        <location filename="../../gui/main_window.py" line="239"/>
         <source>View follows</source>
         <translation>Ansicht folgt</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="233"/>
+        <location filename="../../gui/main_window.py" line="240"/>
+        <source>Play follows block</source>
+        <translation>Wiedergabe folgt Block</translation>
+    </message>
+    <message>
+        <location filename="../../gui/main_window.py" line="242"/>
+        <source>When a block is selected (click, arrow keys, overview): the cursor moves to its start, playback jumps there, and a region that covers exactly the previous block moves along (loop block by block)</source>
+        <translation>Bei Wahl eines Blocks (Klick, Pfeiltasten, Übersicht): Der Cursor geht an seinen Anfang, die Wiedergabe springt dorthin, und ein Bereich, der genau den vorigen Block umfasst, wandert mit (Schleife Block für Block)</translation>
+    </message>
+    <message>
+        <location filename="../../gui/main_window.py" line="244"/>
         <source>&amp;File</source>
         <translation>&amp;Datei</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="234"/>
+        <location filename="../../gui/main_window.py" line="245"/>
         <source>&amp;Open…</source>
         <translation>Ö&amp;ffnen…</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="235"/>
+        <location filename="../../gui/main_window.py" line="246"/>
         <source>Open &amp;recent</source>
         <translation>&amp;Zuletzt geöffnet</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="236"/>
+        <location filename="../../gui/main_window.py" line="247"/>
         <source>Export view as PNG…</source>
         <translation>Ansicht als PNG exportieren…</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="237"/>
+        <location filename="../../gui/main_window.py" line="248"/>
         <source>&amp;Quit</source>
         <translation>&amp;Beenden</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="238"/>
+        <location filename="../../gui/main_window.py" line="249"/>
         <source>&amp;View</source>
         <translation>&amp;Ansicht</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="239"/>
+        <location filename="../../gui/main_window.py" line="250"/>
         <source>Spectrogram and block spectrum</source>
         <translation>Spektrogramm und Blockspektrum</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="239"/>
+        <location filename="../../gui/main_window.py" line="250"/>
         <source>Waveform</source>
         <translation>Wellenform</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="240"/>
+        <location filename="../../gui/main_window.py" line="251"/>
         <source>Selected block</source>
         <translation>Gewählter Block</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="240"/>
+        <location filename="../../gui/main_window.py" line="251"/>
         <source>RMS level</source>
         <translation>RMS-Pegel</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="243"/>
+        <location filename="../../gui/main_window.py" line="254"/>
         <source>Spectrogram colour map</source>
         <translation>Farbschema des Spektrogramms</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="244"/>
+        <location filename="../../gui/main_window.py" line="255"/>
         <source>Mouse information in the spectrogram</source>
         <translation>Maus-Anzeige im Spektrogramm</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="248"/>
+        <location filename="../../gui/main_window.py" line="259"/>
         <source>Reference pitch A4 for note names ({f} Hz)…</source>
         <translation>Kammerton A4 für Notennamen ({f} Hz)…</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="254"/>
+        <location filename="../../gui/main_window.py" line="265"/>
         <source>Analysis channel</source>
         <translation>Analysekanal</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="255"/>
+        <location filename="../../gui/main_window.py" line="266"/>
         <source>Mono sum (L+R)/2</source>
         <translation>Monosumme (L+R)/2</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="256"/>
+        <location filename="../../gui/main_window.py" line="267"/>
         <source>Left</source>
         <translation>Links</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="257"/>
+        <location filename="../../gui/main_window.py" line="268"/>
         <source>Right</source>
         <translation>Rechts</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="258"/>
+        <location filename="../../gui/main_window.py" line="269"/>
         <source>Show whole file (Home)</source>
         <translation>Ganze Datei zeigen (Pos1)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="259"/>
+        <location filename="../../gui/main_window.py" line="270"/>
         <source>&amp;Language</source>
         <translation>&amp;Sprache</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="262"/>
+        <location filename="../../gui/main_window.py" line="273"/>
         <source>&amp;Help</source>
         <translation>&amp;Hilfe</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="263"/>
-        <location filename="../../gui/main_window.py" line="549"/>
+        <location filename="../../gui/main_window.py" line="274"/>
+        <location filename="../../gui/main_window.py" line="579"/>
         <source>About AudioAnalyzer</source>
         <translation>Über AudioAnalyzer</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="302"/>
+        <location filename="../../gui/main_window.py" line="313"/>
         <source>(no files yet)</source>
         <translation>(noch keine Dateien)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="312"/>
+        <location filename="../../gui/main_window.py" line="323"/>
         <source>(not found)</source>
         <translation>(nicht gefunden)</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="315"/>
+        <location filename="../../gui/main_window.py" line="326"/>
         <source>Clear list</source>
         <translation>Liste leeren</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="319"/>
+        <location filename="../../gui/main_window.py" line="330"/>
         <source>Open audio file</source>
         <translation>Audiodatei öffnen</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="331"/>
+        <location filename="../../gui/main_window.py" line="342"/>
         <source>Cannot open file</source>
         <translation>Datei kann nicht geöffnet werden</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="343"/>
+        <location filename="../../gui/main_window.py" line="358"/>
         <source>{f} is {d} s long. Version 1.0 opens files up to {l} s.</source>
         <translation>{f} ist {d} s lang. Version 1.0 öffnet Dateien bis {l} s.</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="346"/>
+        <location filename="../../gui/main_window.py" line="361"/>
         <source>{f} has {c} channels. Version 1.0 opens mono and stereo files.</source>
         <translation>{f} hat {c} Kanäle. Version 1.0 öffnet Mono- und Stereodateien.</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="349"/>
+        <location filename="../../gui/main_window.py" line="364"/>
         <source>{f} contains no samples.</source>
         <translation>{f} enthält keine Abtastwerte.</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="350"/>
+        <location filename="../../gui/main_window.py" line="365"/>
         <source>{f} could not be read (format not supported or file damaged).</source>
         <translation>{f} konnte nicht gelesen werden (Format nicht unterstützt oder Datei beschädigt).</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="364"/>
+        <location filename="../../gui/main_window.py" line="379"/>
         <source>Export view as PNG</source>
         <translation>Ansicht als PNG exportieren</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="400"/>
+        <location filename="../../gui/main_window.py" line="415"/>
         <source>Playback not possible</source>
         <translation>Wiedergabe nicht möglich</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="401"/>
+        <location filename="../../gui/main_window.py" line="416"/>
         <source>The audio output could not be opened:
 {e}</source>
         <translation>Die Audioausgabe konnte nicht geöffnet werden:
 {e}</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="498"/>
+        <location filename="../../gui/main_window.py" line="528"/>
         <source>{g} dB</source>
         <translation>{g} dB</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="526"/>
+        <location filename="../../gui/main_window.py" line="556"/>
         <source>Open a file or drop it here</source>
         <translation>Datei öffnen oder hierher ziehen</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="529"/>
+        <location filename="../../gui/main_window.py" line="559"/>
         <source>Cursor {c}</source>
         <translation>Cursor {c}</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="533"/>
+        <location filename="../../gui/main_window.py" line="563"/>
         <source>Region {a}–{b}</source>
         <translation>Bereich {a}–{b}</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="541"/>
+        <location filename="../../gui/main_window.py" line="571"/>
         <source>{fs} Hz, {fmt}, loaded with {l}</source>
         <translation>{fs} Hz, {fmt}, geladen mit {l}</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="543"/>
+        <location filename="../../gui/main_window.py" line="573"/>
         <source>playback resampled {a} → {b} Hz</source>
         <translation>Wiedergabe umgerechnet {a} → {b} Hz</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="545"/>
+        <location filename="../../gui/main_window.py" line="575"/>
         <source>dropouts: {n}</source>
         <translation>Aussetzer: {n}</translation>
     </message>
     <message>
-        <location filename="../../gui/main_window.py" line="550"/>
+        <location filename="../../gui/main_window.py" line="580"/>
         <source>&lt;b&gt;AudioAnalyzer {v}&lt;/b&gt;&lt;br&gt;View and listen to audio files.&lt;br&gt;&lt;br&gt;© 2026 Joerg Bitzer @ Jade University of Applied Sciences&lt;br&gt;MIT licence&lt;br&gt;&lt;a href=&apos;https://github.com/JoergBitzer/AudioAnalyzer&apos;&gt;github.com/JoergBitzer/AudioAnalyzer&lt;/a&gt;</source>
         <translation>&lt;b&gt;AudioAnalyzer {v}&lt;/b&gt;&lt;br&gt;Audiodateien ansehen und anhören.&lt;br&gt;&lt;br&gt;© 2026 Joerg Bitzer @ Jade Hochschule&lt;br&gt;MIT-Lizenz&lt;br&gt;&lt;a href=&apos;https://github.com/JoergBitzer/AudioAnalyzer&apos;&gt;github.com/JoergBitzer/AudioAnalyzer&lt;/a&gt;</translation>
     </message>
