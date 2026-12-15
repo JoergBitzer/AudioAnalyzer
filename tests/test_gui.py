@@ -647,3 +647,15 @@ def test_transport_jump_to_applies_pending_region():
     t.jump_to(5000)                                         # ... but a jump applies it at once
     y = NullOutput(t, 50).render(150)
     assert np.array_equal(y[:, 0], np.tile(x[5000:5100], 2)[:150])
+
+
+def test_playhead_delay_setting(win):
+    win.sld_gain.setValue(0)
+    win.state.set_cursor(FS)
+    win.play()
+    win.output.null.render(9600)                            # 0.2 s played
+    win._tick()
+    assert win.overview.playhead.value() == pytest.approx(1.2)
+    win.playhead_delay_ms = 150.0
+    win._tick()
+    assert win.overview.playhead.value() == pytest.approx(1.05)

@@ -149,7 +149,7 @@ Neue Spuren werden registriert und erscheinen im Spurenbereich. Studierende kön
 
 - Ausgabe über `sounddevice` (PortAudio). Die Rückruffunktion kopiert nur Ausschnitte aus dem geladenen float32-Feld (10 min Stereo bei 48 kHz: 230 MB), legt keinen Speicher neu an und wendet Kanalmatrix und Lautstärke an.
 - Puffergröße 2048 Abtastwerte (42,7 ms bei 48 kHz), damit die Spektrogramm-Rechnung im Nebenthread keine Aussetzer erzeugt. Aussetzer werden gezählt und angezeigt.
-- Die Abspielmarke wird mit 30 Bildern/s nachgeführt und an der von PortAudio gemeldeten Ausgabezeit ausgerichtet; die Latenz der Soundkarte ist damit ausgeglichen.
+- Die Abspielmarke wird mit 30 Bildern/s nachgeführt und an der von PortAudio gemeldeten Ausgabezeit ausgerichtet; die Latenz der Soundkarte ist damit ausgeglichen (bis 0.16.1 fehlerhaft: die Marke lief um die Latenz voraus). Meldet der Treiber keine Ausgabezeit, gilt die Latenzschätzung von PortAudio. Die verwendete Latenz steht während der Wiedergabe in der Statuszeile. Für Ausgaben, deren Latenz der Treiber nicht kennt (z. B. Bluetooth-Kopfhörer, 150–250 ms), gibt es im Menü *Ansicht* eine zusätzliche Verzögerung der Abspielmarke (gespeichert).
 - Ausweichweg ohne zusätzliches Paket: `QAudioSink` aus QtMultimedia.
 
 ### 5.4 Geplante Ordnerstruktur

@@ -205,3 +205,14 @@ def test_f15_resampling_8khz_file_on_48khz_device():
     assert t.position == pytest.approx(4000)
     t.set_region(800, 1600)
     assert (t.region.start, t.region.end) == (800, 1600)
+
+
+def test_audible_position_lags_by_the_output_latency():
+    from audioanalyzer.playback.devices import audible_position
+    # buffer computed at t = 10.000 s starts with sample 48000 and is heard at 10.200 s (200 ms latency)
+    assert audible_position(48000, 10.0, 10.2, 10.0, 0.0, FS) == pytest.approx(48000 - 0.2 * FS)
+    assert audible_position(48000, 10.0, 10.2, 10.2, 0.0, FS) == pytest.approx(48000)
+    assert audible_position(48000, 10.0, 10.2, 10.25, 0.0, FS) == pytest.approx(48000 + 0.05 * FS)
+    # no usable DAC time from the driver: use the reported stream latency
+    assert audible_position(48000, 10.0, 0.0, 10.0, 0.15, FS) == pytest.approx(48000 - 0.15 * FS)
+    assert audible_position(100, 10.0, 10.2, 10.0, 0.0, FS) == 0.0          # not before the file start

@@ -6,7 +6,6 @@
 """
 from __future__ import annotations
 
-import time
 
 import numpy as np
 
@@ -42,6 +41,20 @@ def choose_output_rate(fs: int, device=None) -> int:
         return int(sd.query_devices(device, "output")["default_samplerate"])
 
 
+def audible_position(pos: float, cb_time: float, dac_time: float, now: float, latency: float, fs: float) -> float:
+    """File sample that is heard at ``now`` (all times on the stream clock, in s).
+
+    The buffer computed at ``cb_time`` starts with file sample ``pos`` and reaches the output at ``dac_time``.
+    Samples heard now are therefore ``now - dac_time`` seconds behind or ahead of ``pos``; before the buffer is
+    heard this is negative (the playhead must lag the computation by the latency). If the driver reports no usable
+    output time (0 or earlier than the callback, e.g. with some PulseAudio/PipeWire setups), the stream latency
+    reported by PortAudio is used instead.
+    """
+    if not dac_time > cb_time:
+        dac_time = cb_time + latency
+    return max(0.0, pos + (now - dac_time) * fs)
+
+
 class SoundDeviceOutput:
     """Plays a transport through PortAudio and reports the position that is audible right now."""
 
@@ -50,7 +63,7 @@ class SoundDeviceOutput:
         self.out_fs = choose_output_rate(fs, device)
         self.transport = Transport(data, fs, self.out_fs)
         self.underflows = 0
-        self._stamp = (0.0, 0.0)           # (DAC time of the last buffer, file position of its first sample)
+        self._stamp = (0.0, 0.0, 0.0)      # (callback time, DAC time of that buffer, its first file sample)
         self._stream = sd.OutputStream(samplerate=self.out_fs, blocksize=block_size, channels=2,
                                        dtype="float32", device=device, callback=self._callback)
         self._stream.start()
@@ -62,16 +75,22 @@ class SoundDeviceOutput:
     def _callback(self, outdata, frames, time_info, status):
         if status.output_underflow:
             self.underflows += 1
-        self._stamp = (time_info.outputBufferDacTime, self.transport.position)
+        # remember when this buffer was computed, when it will be heard, and which file sample it starts with
+        self._stamp = (time_info.currentTime, time_info.outputBufferDacTime, self.transport.position)
         self.transport.render_into(outdata)
 
     def audible_position(self) -> float:
         """File position (samples) that is audible now, corrected for the output latency."""
-        dac_time, pos = self._stamp
         if not self.transport.playing:
             return self.transport.position
-        now = self._stream.time if self._stream.active else time.monotonic()
-        return pos + max(0.0, now - dac_time) * self.transport.fs
+        cb_time, dac_time, pos = self._stamp
+        return audible_position(pos, cb_time, dac_time, self._stream.time, self._stream.latency, self.transport.fs)
+
+    @property
+    def latency_s(self) -> float:
+        """Output latency used for the playhead: from the driver's output time, else PortAudio's estimate."""
+        cb_time, dac_time, _ = self._stamp
+        return dac_time - cb_time if dac_time > cb_time else float(self._stream.latency)
 
     def close(self):
         self._stream.stop()

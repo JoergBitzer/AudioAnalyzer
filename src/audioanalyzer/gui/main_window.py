@@ -178,6 +178,8 @@ class MainWindow(QMainWindow):
             self.hover_group.addAction(act)
             self.hover_actions[mode] = act
         self.act_a4 = self.menu_view.addAction("", lambda: self.rows["spectrogram"].ask_a4())
+        self.playhead_delay_ms = QSettings().value("playback/playhead_delay_ms", 0.0, float)
+        self.act_delay = self.menu_view.addAction("", self.ask_playhead_delay)
         self.menu_cmap = self.menu_view.addMenu("")
         self.cmap_group = QActionGroup(self)
         self.cmap_actions = {}
@@ -261,6 +263,7 @@ class MainWindow(QMainWindow):
         for mode, name in SpectrogramRow.HOVER_MODES:
             self.hover_actions[mode].setText(QCoreApplication.translate("SpectrogramRow", name))
             self.hover_actions[mode].setChecked(mode == self.rows["spectrogram"].hover_mode)
+        self.act_delay.setText(self.tr("Playhead delay ({d} ms)…").format(d=fmt_num(self.playhead_delay_ms, 0)))
         self.act_a4.setText(self.tr("Reference pitch A4 for note names ({f} Hz)…").format(f=fmt_num(self.state.a4, 1)))
         from .tracks import COLORMAPS
         spec = self.rows["spectrogram"]
@@ -548,6 +551,8 @@ class MainWindow(QMainWindow):
         playing = self.output.transport.playing
         pos = self.output.audible_position() if hasattr(self.output, "audible_position") \
             else self.output.transport.position
+        if playing:                    # extra delay of the output that the driver does not report (e.g. Bluetooth)
+            pos = max(0.0, pos - self.playhead_delay_ms / 1000 * self.state.fs)
         t = pos / self.state.fs
         self._set_playheads(t)          # also when paused or stopped: this is where playback (re)starts
         if playing and self.chk_follow.isChecked():
@@ -584,6 +589,8 @@ class MainWindow(QMainWindow):
         parts = [self.tr("{fs} Hz, {fmt}, loaded with {l}").format(fs=a.fs, fmt=a.format, l=a.loader)]
         if self.output is not None and getattr(self.output, "resampled", False):
             parts.append(self.tr("playback resampled {a} → {b} Hz").format(a=a.fs, b=self.output.out_fs))
+        if self.output is not None and self.output.transport.playing and hasattr(self.output, "latency_s"):
+            parts.append(self.tr("output latency {l} ms").format(l=fmt_num(self.output.latency_s * 1000, 0)))
         if self.output is not None and getattr(self.output, "underflows", 0):
             parts.append(self.tr("dropouts: {n}").format(n=self.output.underflows))
         self.status.setText("   ·   ".join(parts))
@@ -603,6 +610,19 @@ class MainWindow(QMainWindow):
                 self.toggle_play()
             return True
         return super().eventFilter(obj, ev)
+
+    def ask_playhead_delay(self):
+        """Extra delay of the black playhead, for outputs whose latency the driver does not report correctly."""
+        from PySide6.QtWidgets import QInputDialog
+        ms, ok = QInputDialog.getDouble(
+            self, self.tr("Playhead delay"),
+            self.tr("The playhead runs ahead of the sound? Enter the extra output delay in ms\n"
+                    "(0 for most sound cards; Bluetooth headphones often 150–250 ms):"),
+            self.playhead_delay_ms, 0.0, 1000.0, 0)
+        if ok:
+            self.playhead_delay_ms = ms
+            QSettings().setValue("playback/playhead_delay_ms", ms)
+            self.retranslate()
 
     def closeEvent(self, ev):
         QApplication.instance().removeEventFilter(self)
