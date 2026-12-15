@@ -1,6 +1,7 @@
 """Main window: transport bar, overview, scrollable track area, menus, drag and drop, playback."""
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QCoreApplication, QEvent, QSettings, QSize, Qt, QTimer
@@ -270,7 +271,10 @@ class MainWindow(QMainWindow):
         try:
             audio = load(path)
         except AudioLoadError as exc:
-            QMessageBox.warning(self, self.tr("Cannot open file"), self.load_error_text(exc))
+            if getattr(self, "quiet", False):      # self-test: no dialog that would wait for a click
+                print(self.load_error_text(exc), file=sys.stderr)
+            else:
+                QMessageBox.warning(self, self.tr("Cannot open file"), self.load_error_text(exc))
             return False
         self._close_output()
         self.state.set_audio(audio)

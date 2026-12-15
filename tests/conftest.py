@@ -28,7 +28,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 def _isolated_settings(tmp_path, monkeypatch):
     """Keep QSettings of the tests away from the user's settings."""
     from PySide6.QtCore import QCoreApplication, QSettings
-    QSettings.setPath(QSettings.Format.NativeFormat, QSettings.Scope.UserScope, str(tmp_path / "settings"))
+    # INI files in a fresh folder per test. The native format would be the registry (Windows) or a plist (macOS),
+    # which setPath() cannot redirect: settings would leak from one test into the next.
+    QSettings.setDefaultFormat(QSettings.Format.IniFormat)
     QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path / "settings"))
     QCoreApplication.setOrganizationName("AudioAnalyzerTests")
     QCoreApplication.setApplicationName("AudioAnalyzerTests")

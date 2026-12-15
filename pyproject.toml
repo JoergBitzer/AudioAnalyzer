@@ -42,6 +42,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "audioanalyzer.i18n" = ["translations/*.qm", "translations/*.ts"]
+"audioanalyzer" = ["resources/*.svg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

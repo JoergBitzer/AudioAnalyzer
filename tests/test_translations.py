@@ -29,7 +29,12 @@ def test_all_texts_translated(ts):
 @pytest.mark.parametrize("ts", TS, ids=lambda p: p.name)
 def test_list_contains_all_texts_from_the_code(ts, tmp_path):
     fresh = tmp_path / "fresh.ts"
-    lupdate = Path(sys.executable).parent / "pyside6-lupdate"
+    import shutil
+    import sysconfig
+    lupdate = (shutil.which("pyside6-lupdate", path=sysconfig.get_path("scripts"))
+               or shutil.which("pyside6-lupdate", path=str(Path(sys.executable).parent))
+               or shutil.which("pyside6-lupdate"))
+    assert lupdate, "pyside6-lupdate not found"
     sources = sorted(str(p) for p in PKG.rglob("*.py"))
     subprocess.run([str(lupdate), *sources, "-ts", str(fresh)], check=True, capture_output=True)
     missing = set(messages(fresh)) - set(messages(ts))
@@ -44,3 +49,8 @@ def test_no_literal_translation_inside_f_strings():
     hits = [f"{p.name}:{i}" for p in PKG.rglob("*.py")
             for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if pattern.search(line)]
     assert not hits, hits
+
+
+def test_settings_are_isolated_per_test(tmp_path):
+    from PySide6.QtCore import QSettings
+    assert str(tmp_path) in QSettings().fileName()      # INI file in the test's own folder, on every platform

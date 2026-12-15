@@ -18,8 +18,10 @@ TS_DIR = PKG / "i18n" / "translations"
 
 
 def tool(name: str) -> str:
-    exe = Path(sys.executable).parent / name
-    return str(exe) if exe.exists() else (shutil.which(name) or name)
+    """The PySide6 tool next to this Python (Scripts\\ on Windows, bin/ elsewhere), else from PATH."""
+    import sysconfig
+    return (shutil.which(name, path=sysconfig.get_path("scripts"))
+            or shutil.which(name, path=str(Path(sys.executable).parent)) or shutil.which(name) or name)
 
 
 def main():

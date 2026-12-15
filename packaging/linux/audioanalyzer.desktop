@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=AudioAnalyzer
+GenericName=Audio analyser
+GenericName[de]=Audio-Analyse
+Comment=View and listen to audio files: waveform, spectrogram, level, looped playback
+Comment[de]=Audiodateien ansehen und anhören: Wellenform, Spektrogramm, Pegel, Wiedergabe mit Schleife
+Exec=audioanalyzer %f
+Icon=audioanalyzer
+Terminal=false
+Categories=AudioVideo;Audio;
+MimeType=audio/wav;audio/x-wav;audio/vnd.wave;audio/flac;audio/x-flac;audio/mpeg;audio/mp3;audio/ogg;audio/x-vorbis+ogg;
