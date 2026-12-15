@@ -34,6 +34,7 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 | D9 | Python ab 3.12. |
 | D10 | Bezeichner, Kommentare und Docstrings im Code englisch (Abschnitt 5.4). |
 | D11 | Die CI (Tests und Pakete auf Linux, Windows, macOS) läuft nur auf Anforderung oder für ein Release (Tag `v*`), nicht bei jedem Push. |
+| D12 | Nach 1.0 entsteht jede Erweiterung auf einem eigenen Branch (`feature/…`) und kommt erst nach Entscheidung auf `main`, weil einzelne Erweiterungen Aufgaben für Studierende werden können. Die Versionsnummer setzt erst das Zusammenführen. |
 
 ## 3 Fenster und Bedienung
 
@@ -137,14 +138,14 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 
 ### 5.2 Merkmalsspuren
 
-Jede Spur legt fest:
+Eingebaute Spuren (Spektrogramm, gewählter Block, Wellenform, RMS) stehen in `gui/tracks.py`. **Neue Spuren** baut man ab 0.19 auf der Schnittstelle `audioanalyzer.lanes` auf:
 
-- einen Namen;
-- ihre Parameter mit Voreinstellungen;
-- eine Rechenfunktion `compute(x, fs, params)`, die eine Zeitreihe (Merkmal je Block) oder ein Bild (Zeit × Frequenz) liefert;
-- die Art der Darstellung (Kurve, Bild, Zeitsignal).
+- eine Unterklasse von `FeatureLane` in einer eigenen Datei `lanes/<name>.py`, eingetragen mit einer Zeile in `LANES` in `lanes/__init__.py`;
+- die Unterklasse legt nur fest: Schlüssel `KEY`, Titel (`title_text`), y-Achse (`y_label`, `Y_RANGE`), eigene Parameter (`param_key`, Kontextmenü über `fill_menu`) und die Rechnung `compute(x, fs) -> LaneResult` (Kurven und Text für das Seitenfeld);
+- die Rechnung selbst steht als reine Funktion in `audioanalyzer.dsp` und wird dort mit pytest geprüft;
+- alles andere übernimmt die Basisklasse: gemeinsame Zeitachse mit Cursor, Bereich und Abspielmarke, dieselbe Maus-Bedienung wie in allen Spuren, Rechnung im Hintergrund bei neuer Datei, neuem Analysekanal oder geänderten eigenen Parametern, Eintrag im Menü *Ansicht*, Sprachwechsel; ein Fehler in `compute` erscheint im Seitenfeld statt das Programm zu beenden.
 
-Neue Spuren werden registriert und erscheinen im Spurenbereich. Studierende können eigene Spuren als Beitrag einreichen.
+Anleitung mit durchgerechnetem Beispiel (Clipping und Lücken) und Git-Ablauf: [docs/neue_spur.md](docs/neue_spur.md). Studierende können eigene Spuren als Pull Request einreichen.
 
 ### 5.3 Wiedergabe
 
@@ -235,6 +236,8 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 | 1.1 | Kennwerte (Spitzenwert, RMS, Crest-Faktor, DC, Clipping, genutzte Bits), Spur Histogramm | Woche 1 (Digitalisierung) |
 | 1.2 | Spur Stereo: Korrelationsgrad über der Zeit, Laufzeitversatz (KKF), Polarität; Goniometer | Woche 2 (Korrelation) |
 | 1.3 | Gemitteltes Spektrum (Welch) in dBFS und dBFS/Hz, Rauschboden | Wochen 3–4 (LDS, Schätzung) |
+| Wunsch | **Wellenform-Werkzeuge:** Zeitabstand messen (zwei Marken, Anzeige $\Delta t$ und $1/\Delta t$, z. B. für Periodendauer und Grundfrequenz); Bereich an Nulldurchgängen einrasten (klickfreie Schleifen); Maus-Anzeige mit Zeit und Amplitude. Noch nicht eingeplant, teils mögliche Aufgaben für Studierende (D12) | Wochen 1–2 |
+| Beispiel | Spur „Clipping und Lücken“ (Beispiel der Anleitung `docs/neue_spur.md`, Branch `beispiel/clip-luecken-spur`) | Woche 1 |
 | später | ffmpeg-Weg, längere Dateien, Mehrkanal; Terz/Oktave, Lautheit, GCC-PHAT, Grundfrequenz | nach Klärung |
 
 ## 10 Arbeitsplan bis 1.0

@@ -15,7 +15,7 @@ from ..playback import ChannelMode, LoopTransition
 from ..playback.transport import GAIN_DEFAULT_DB, GAIN_MAX_DB, GAIN_MIN_DB
 from . import icons
 from .state import AnalysisChannel, ViewState
-from .tracks import BlockRow, Overview, RmsRow, SpectrogramRow, WaveformRow, fmt_num
+from .tracks import BlockRow, Overview, RmsRow, SpectrogramRow, TimePlot, WaveformRow, fmt_num
 
 FILE_FILTER = "Audio (*.wav *.flac *.ogg *.mp3 *.WAV *.FLAC *.OGG *.MP3)"
 
@@ -51,6 +51,11 @@ class MainWindow(QMainWindow):
                      "block": BlockRow(self.state, self.scroll),          # belongs to the spectrogram: directly below it
                      "waveform": WaveformRow(self.state, self.scroll),
                      "rms": RmsRow(self.state, self.scroll)}
+        from .. import lanes                       # additional feature lanes (lanes/__init__.py, LANES)
+        for cls in lanes.LANES:
+            if cls.KEY in self.rows:
+                raise ValueError(f"lane key {cls.KEY!r} is used twice")
+            self.rows[cls.KEY] = cls(self.state, self.scroll)
         self.rows["spectrogram"].block_row_toggled.connect(lambda on: self._set_track_visible("block", on))
         self.rows["spectrogram"].colormap_changed.connect(lambda k: self._on_colormap_changed(k))
         self.rows["spectrogram"].hover_mode_changed.connect(
@@ -260,7 +265,7 @@ class MainWindow(QMainWindow):
         names = {"spectrogram": self.tr("Spectrogram and block spectrum"), "waveform": self.tr("Waveform"),
                  "block": self.tr("Selected block"), "rms": self.tr("RMS level")}
         for key, a in self.track_actions.items():
-            a.setText(names[key])
+            a.setText(names[key] if key in names else self.rows[key].title_text())
         self.menu_cmap.setTitle(self.tr("Spectrogram colour map"))
         self.menu_hover.setTitle(self.tr("Mouse information in the spectrogram"))
         for mode, name in SpectrogramRow.HOVER_MODES:
@@ -572,8 +577,9 @@ class MainWindow(QMainWindow):
 
     def _set_playheads(self, t):
         self.overview.set_playhead(t)
-        for key in ("spectrogram", "waveform", "rms"):
-            self.rows[key].plot.set_playhead(t)
+        for row in self.rows.values():
+            if isinstance(getattr(row, "plot", None), TimePlot):
+                row.plot.set_playhead(t)
 
     def _update_time_label(self, t: float | None = None):
         if self.state.audio is None:
