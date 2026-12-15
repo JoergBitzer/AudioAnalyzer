@@ -216,3 +216,13 @@ def test_audible_position_lags_by_the_output_latency():
     # no usable DAC time from the driver: use the reported stream latency
     assert audible_position(48000, 10.0, 0.0, 10.0, 0.15, FS) == pytest.approx(48000 - 0.15 * FS)
     assert audible_position(100, 10.0, 10.2, 10.0, 0.0, FS) == 0.0          # not before the file start
+
+
+def test_displayed_latency_is_steady():
+    from audioanalyzer.playback.devices import SoundDeviceOutput
+    out = SoundDeviceOutput.__new__(SoundDeviceOutput)      # no sound card: test the display logic only
+    out._shown_latency = None
+    rng = np.random.default_rng(0)
+    shown = {out._steady(0.180 + rng.uniform(-0.004, 0.004)) for _ in range(200)}
+    assert len(shown) == 1 and abs(shown.pop() - 0.180) <= 0.005
+    assert out._steady(0.230) == pytest.approx(0.230)       # a real change of 50 ms is shown

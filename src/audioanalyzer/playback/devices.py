@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 
+from collections import deque
+
 import numpy as np
 
 from .transport import Transport
@@ -64,6 +66,8 @@ class SoundDeviceOutput:
         self.transport = Transport(data, fs, self.out_fs)
         self.underflows = 0
         self._stamp = (0.0, 0.0, 0.0)      # (callback time, DAC time of that buffer, its first file sample)
+        self._latencies = deque(maxlen=256)  # DAC time - callback time of recent buffers (jitters per buffer)
+        self._shown_latency = None
         self._stream = sd.OutputStream(samplerate=self.out_fs, blocksize=block_size, channels=2,
                                        dtype="float32", device=device, callback=self._callback)
         self._stream.start()
@@ -77,6 +81,8 @@ class SoundDeviceOutput:
             self.underflows += 1
         # remember when this buffer was computed, when it will be heard, and which file sample it starts with
         self._stamp = (time_info.currentTime, time_info.outputBufferDacTime, self.transport.position)
+        if time_info.outputBufferDacTime > time_info.currentTime:
+            self._latencies.append(time_info.outputBufferDacTime - time_info.currentTime)
         self.transport.render_into(outdata)
 
     def audible_position(self) -> float:
@@ -88,9 +94,17 @@ class SoundDeviceOutput:
 
     @property
     def latency_s(self) -> float:
-        """Output latency used for the playhead: from the driver's output time, else PortAudio's estimate."""
-        cb_time, dac_time, _ = self._stamp
-        return dac_time - cb_time if dac_time > cb_time else float(self._stream.latency)
+        """Output latency for display: median over recent buffers (the per-buffer value jitters with the callback
+        timing, the real latency does not), else PortAudio's estimate. Rounded to 5 ms and changed only when it
+        moves by 10 ms or more, so the number stays still."""
+        est = float(np.median(self._latencies)) if self._latencies else float(self._stream.latency)
+        return self._steady(est)
+
+    def _steady(self, est: float) -> float:
+        rounded = round(est * 200) / 200                      # 5 ms steps
+        if self._shown_latency is None or abs(rounded - self._shown_latency) >= 0.010:
+            self._shown_latency = rounded
+        return self._shown_latency
 
     def close(self):
         self._stream.stop()
