@@ -459,3 +459,33 @@ def test_right_panel_region_spectrum_welch_with_statistics(win, qtbot):
 def n_blocks_whole(st):
     from audioanalyzer.dsp.spectrogram import n_blocks_total
     return n_blocks_total(st.audio.n_samples, st.stft)
+
+
+@pytest.mark.parametrize("key", ["plasma", "viridis", "rainbow", "hot", "gray", "bw"])
+def test_spectrogram_colour_maps(win, key):
+    row = win.rows["spectrogram"]
+    win.cmap_actions[key].trigger()
+    assert row.colormap_key == key and win.cmap_actions[key].isChecked()
+    lut = row.image.lut if row.image.lut is not None else row.image._effectiveLut
+    assert lut is not None and len(lut) > 1
+
+
+def test_binary_colour_map_has_two_colours_only():
+    from audioanalyzer.gui.tracks import COLORMAPS
+    lut = COLORMAPS["bw"][1]().getLookupTable(nPts=512, alpha=False)
+    colours = {tuple(c) for c in lut}
+    assert colours == {(0, 0, 0), (255, 255, 255)}
+    assert tuple(lut[255]) == (0, 0, 0) and tuple(lut[256]) == (255, 255, 255)   # threshold in the middle
+
+
+def test_colour_map_is_saved(win, qtbot):
+    from audioanalyzer.gui.tracks import SpectrogramRow
+    win.rows["spectrogram"].set_colormap("hot")
+    other = SpectrogramRow(win.state, None)
+    qtbot.addWidget(other)
+    assert other.colormap_key == "hot"
+
+
+def test_colour_map_from_context_menu_updates_view_menu(win):
+    win.rows["spectrogram"].set_colormap("gray")
+    assert win.cmap_actions["gray"].isChecked() and not win.cmap_actions["plasma"].isChecked()

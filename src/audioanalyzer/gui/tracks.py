@@ -316,6 +316,31 @@ class _SpecJobLog(_SpecJob):
         self.signals.done.emit(generation, (f, t, level, blocks))
 
 
+def _linear_map(name: str, colours) -> pg.ColorMap:
+    return pg.ColorMap(np.linspace(0.0, 1.0, len(colours)), colours, name=name)
+
+
+def _binary_map() -> pg.ColorMap:
+    """Black below the middle of the colour range, white above: a true two-colour map (e.g. for binary masks).
+    The threshold is the middle between the two handles of the colour scale."""
+    pos = np.linspace(0.0, 1.0, 512)
+    colours = np.where(pos[:, None] < 0.5, [0, 0, 0, 255], [255, 255, 255, 255]).astype(np.ubyte)
+    return pg.ColorMap(pos, colours, name="bw")
+
+
+COLORMAPS = {   # key: (translatable name, factory)
+    "plasma": (QT_TRANSLATE_NOOP("SpectrogramRow", "Plasma (default)"), lambda: pg.colormap.get("plasma")),
+    "viridis": (QT_TRANSLATE_NOOP("SpectrogramRow", "Viridis"), lambda: pg.colormap.get("viridis")),
+    "rainbow": (QT_TRANSLATE_NOOP("SpectrogramRow", "Rainbow (jet)"), lambda: _linear_map(
+        "rainbow", [(0, 0, 128), (0, 0, 255), (0, 255, 255), (255, 255, 0), (255, 0, 0), (128, 0, 0)])),
+    "hot": (QT_TRANSLATE_NOOP("SpectrogramRow", "Hot"), lambda: _linear_map(
+        "hot", [(0, 0, 0), (230, 0, 0), (255, 210, 0), (255, 255, 255)])),
+    "gray": (QT_TRANSLATE_NOOP("SpectrogramRow", "Gray"), lambda: _linear_map("gray", [(0, 0, 0), (255, 255, 255)])),
+    "bw": (QT_TRANSLATE_NOOP("SpectrogramRow", "Black/white (binary, threshold in the middle of the range)"),
+           _binary_map),
+}
+
+
 class ColourScale(pg.PlotWidget):
     """Colour bar on a fixed dB axis with two handles (a horizontal region): the handles are the dB values of the
     lowest and the highest colour. Dragging the middle moves both."""
@@ -351,6 +376,9 @@ class ColourScale(pg.PlotWidget):
 
     def _apply(self, levels):
         self.bar.setLevels(levels)
+
+    def setColorMap(self, cmap):
+        self.bar.setColorMap(cmap)
 
     def _on_drag(self):
         lo, hi = self.region.getRegion()
@@ -388,6 +416,7 @@ def _small_spin(lo, hi, decimals, suffix, step) -> QDoubleSpinBox:
 
 class SpectrogramRow(TrackRow):
     block_row_toggled = Signal(bool)     # button "selected block" in the header
+    colormap_changed = Signal(str)
     """Spectrogram, colour bar with two handles (dB range) and the block spectrum, which follows the dB range
     and the frequency axis (linear or logarithmic, zoomable)."""
 
@@ -405,7 +434,11 @@ class SpectrogramRow(TrackRow):
         self.f_range = (0.0, 24000.0)
         self.plot = TimePlot(state)
         self.image = pg.ImageItem()
-        cmap = pg.colormap.get("plasma")
+        from PySide6.QtCore import QSettings
+        self.colormap_key = QSettings().value("spectrum/colormap", "plasma", str)
+        if self.colormap_key not in COLORMAPS:
+            self.colormap_key = "plasma"
+        cmap = COLORMAPS[self.colormap_key][1]()
         self.image.setColorMap(cmap)
         self.image.setLevels(LEVEL_RANGE)
         self.plot.addItem(self.image)
@@ -692,6 +725,15 @@ class SpectrogramRow(TrackRow):
         self._request_welch()
 
     # ------------------------------------------------------------------ right panel: block or region (Welch)
+    def set_colormap(self, key: str):
+        from PySide6.QtCore import QSettings
+        cmap = COLORMAPS[key][1]()
+        self.colormap_key = key
+        self.image.setColorMap(cmap)
+        self.colorbar.setColorMap(cmap)
+        QSettings().setValue("spectrum/colormap", key)
+        self.colormap_changed.emit(key)
+
     def set_side_mode(self, mode: str):
         self.side_mode = mode
         self.cmb_side.setCurrentIndex(1 if mode == "region" else 0)
@@ -826,6 +868,13 @@ class SpectrogramRow(TrackRow):
         a.setChecked(self.log_freq)
         a.toggled.connect(self.set_log_frequency)
         menu.addAction(self.tr("Whole frequency range"), self.reset_frequency_range)
+        sub = menu.addMenu(self.tr("Colour map"))
+        group = QActionGroup(sub)
+        for key, (name, _) in COLORMAPS.items():
+            act = QAction(self.tr(name), sub, checkable=True, checked=key == self.colormap_key)
+            act.triggered.connect(lambda _=False, k=key: self.set_colormap(k))
+            group.addAction(act)
+            sub.addAction(act)
         sub = menu.addMenu(self.tr("Right panel"))
         for mode, text in (("block", self.tr("Spectrum of the selected block")),
                            ("region", self.tr("Spectrum of the region (Welch); whole file without a region"))):

@@ -51,6 +51,7 @@ class MainWindow(QMainWindow):
                      "waveform": WaveformRow(self.state, self.scroll),
                      "rms": RmsRow(self.state, self.scroll)}
         self.rows["spectrogram"].block_row_toggled.connect(lambda on: self._set_track_visible("block", on))
+        self.rows["spectrogram"].colormap_changed.connect(lambda k: self._on_colormap_changed(k))
         for key, row in self.rows.items():
             self.track_layout.addWidget(row)
             row.hide_requested.connect(lambda k=key: self._set_track_visible(k, False))
@@ -149,6 +150,16 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda _=False, c=ch: self.state.set_channel(c))
             self.channel_group.addAction(a)
             self.channel_actions[ch] = a
+        self.menu_cmap = self.menu_view.addMenu("")
+        self.cmap_group = QActionGroup(self)
+        self.cmap_actions = {}
+        from .tracks import COLORMAPS
+        for key in COLORMAPS:
+            act = self.menu_cmap.addAction("")
+            act.setCheckable(True)
+            act.triggered.connect(lambda _=False, k=key: self._set_colormap(k))
+            self.cmap_group.addAction(act)
+            self.cmap_actions[key] = act
         self.act_zoom_all = self.menu_view.addAction("", lambda: self.state.set_view(0, self.state.duration),
                                                      QKeySequence(Qt.Key.Key_Home))
         self.act_prev_block = self.menu_view.addAction("", lambda: self.state.step_block(-1),
@@ -212,6 +223,12 @@ class MainWindow(QMainWindow):
                  "block": self.tr("Selected block"), "rms": self.tr("RMS level")}
         for key, a in self.track_actions.items():
             a.setText(names[key])
+        self.menu_cmap.setTitle(self.tr("Spectrogram colour map"))
+        from .tracks import COLORMAPS
+        spec = self.rows["spectrogram"]
+        for key, act in self.cmap_actions.items():
+            act.setText(QCoreApplication.translate("SpectrogramRow", COLORMAPS[key][0]))
+            act.setChecked(key == spec.colormap_key)
         self.menu_channel.setTitle(self.tr("Analysis channel"))
         self.channel_actions[AnalysisChannel.MID].setText(self.tr("Mono sum (L+R)/2"))
         self.channel_actions[AnalysisChannel.LEFT].setText(self.tr("Left"))
@@ -291,6 +308,13 @@ class MainWindow(QMainWindow):
         return path
 
     # ------------------------------------------------------------------ tracks
+    def _set_colormap(self, key: str):
+        self.rows["spectrogram"].set_colormap(key)
+
+    def _on_colormap_changed(self, key: str):
+        for k, act in self.cmap_actions.items():
+            act.setChecked(k == key)
+
     def _set_track_visible(self, key: str, on: bool):
         self.rows[key].setVisible(on)
         a = self.track_actions[key]
