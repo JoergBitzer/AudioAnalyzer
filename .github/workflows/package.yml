@@ -1,6 +1,7 @@
 name: package
 
-# Builds the program packages. Only on request (Actions tab or `gh workflow run package.yml`) or for a release.
+# Builds the program packages. Only on request (Actions tab or `gh workflow run package.yml`) or for a release;
+# a tag v* also publishes them as a GitHub release.
 on:
   workflow_dispatch:
   push:
@@ -52,3 +53,25 @@ jobs:
             dist/*-setup.exe
             dist/*.zip
           if-no-files-found: error
+
+  # For a tag: publish the three packages as a GitHub release (0.x and tags with "-" become pre-releases).
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          body: |
+            Test build. Windows: run the setup.exe (unsigned: "More info" -> "Run anyway").
+            macOS (Apple Silicon): unzip, then right-click AudioAnalyzer.app -> Open (unsigned app).
+            Linux: unpack the tar.gz and run AudioAnalyzer/AudioAnalyzer.
