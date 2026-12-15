@@ -1,8 +1,12 @@
 name: tests
 
+# Runs only on request (Actions tab or `gh workflow run tests.yml`) or for a release (tag v*), not on every push.
 on:
+  workflow_dispatch:
   push:
-  pull_request:
+    tags: ["v*"]
+  release:
+    types: [published]
 
 jobs:
   test:

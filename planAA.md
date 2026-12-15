@@ -32,6 +32,8 @@ Dieses Dokument fasst die bisherigen Entscheidungen zusammen und legt fest, was 
 | D7 | Zweisprachig: Oberfläche Englisch und Deutsch, vollständig über Übersetzungslisten, damit weitere Sprachen ohne Codeänderung dazukommen können (Abschnitt 5.5). |
 | D8 | Rechteinhaber in der Lizenz: Joerg Bitzer @ Jade University of Applied Sciences, 2026. |
 | D9 | Python ab 3.12. |
+| D10 | Bezeichner, Kommentare und Docstrings im Code englisch (Abschnitt 5.4). |
+| D11 | Die CI (Tests und Pakete auf Linux, Windows, macOS) läuft nur auf Anforderung oder für ein Release (Tag `v*`), nicht bei jedem Push. |
 
 ## 3 Fenster und Bedienung
 
@@ -199,7 +201,7 @@ AudioAnalyzer/
 | Windows | PyInstaller plus Installer (Inno Setup) | Dateizuordnung und „Öffnen mit“ über den Installer |
 | macOS | PyInstaller-`.app`, nicht signiert | `CFBundleDocumentTypes` in der `Info.plist`; Start beim ersten Mal über Rechtsklick → Öffnen |
 
-GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führt die Tests ohne Bildschirm aus (`QT_QPA_PLATFORM=offscreen`).
+GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führt die Tests ohne Bildschirm aus (`QT_QPA_PLATFORM=offscreen`) – nur auf Anforderung oder für ein Release (D11).
 
 ## 8 Anforderungen an Version 1.0
 
@@ -248,4 +250,4 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 
 ## 11 Offene Fragen
 
-1. **Englische Bezeichner im Code** (Abschnitt 5.4, Folge aus D7): so umgesetzt. Einverstanden?
+Zurzeit keine.
