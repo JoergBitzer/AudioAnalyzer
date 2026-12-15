@@ -24,7 +24,8 @@ def rms_dbfs(x: np.ndarray, convention: str = "aes17") -> float:
     """RMS level of a whole signal (mono, or the mean power of all channels)."""
     if convention not in CONVENTIONS:
         raise ValueError(f"unknown convention {convention!r}")
-    p = float(np.mean(np.asarray(x, dtype=np.float64) ** 2))
+    x = np.asarray(x).ravel()
+    p = float(np.einsum("i,i->", x, x, dtype=np.float64)) / max(len(x), 1)   # no float64 copy
     return float(_db(2.0 * p if convention == "aes17" else p))
 
 
@@ -40,13 +41,17 @@ def rms_track(x: np.ndarray, fs: float, block_len: int, hop: int | None = None, 
     if convention not in CONVENTIONS:
         raise ValueError(f"unknown convention {convention!r}")
     hop = block_len if hop is None else hop
-    x = np.asarray(x, dtype=np.float64)
+    x = np.asarray(x)
     if len(x) < block_len:
         return np.zeros(0), np.zeros(0)
-    c = np.concatenate(([0.0], np.cumsum(x * x)))      # running sum: O(n) for any block length
     starts = np.arange(0, len(x) - block_len + 1, hop)
-    p = (c[starts + block_len] - c[starts]) / block_len
-    p = np.maximum(p, 0.0)                              # rounding in the cumulative sum
+    if hop == block_len:                                # blocks side by side: sum of squares per row (fast)
+        b = x[:len(starts) * block_len].reshape(-1, block_len)
+        p = np.einsum("ij,ij->i", b, b, dtype=np.float64) / block_len
+    else:                                               # overlapping blocks: running sum, O(n)
+        x = x.astype(np.float64)
+        c = np.concatenate(([0.0], np.cumsum(x * x)))
+        p = np.maximum((c[starts + block_len] - c[starts]) / block_len, 0.0)   # rounding in the running sum
     t = (starts + block_len / 2) / fs
     return t, _db(2.0 * p if convention == "aes17" else p)
 

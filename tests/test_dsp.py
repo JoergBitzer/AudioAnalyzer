@@ -171,3 +171,12 @@ def test_level_statistics_p95():
     _, st = level_statistics(x, FS, 4800)
     assert np.allclose(st["p95"], 20 * np.log10(0.5 * np.sin(0.95 * np.pi / 2)), atol=0.1)
     assert np.all(st["p99"] >= st["p95"]) and np.all(st["p95"] >= st["p75"])
+
+
+def test_rms_track_fast_path_equals_running_sum():
+    x = np.random.default_rng(9).normal(0, 0.2, 100_000).astype(np.float32)
+    t1, a = rms_track(x, FS, 1000)                 # side by side: fast path
+    t2, b = rms_track(x, FS, 1000, hop=999)        # overlapping path, then compare the common blocks
+    ref = 10 * np.log10(2 * np.mean(x[:1000].astype(np.float64) ** 2))
+    assert a[0] == pytest.approx(ref, abs=1e-9) and b[0] == pytest.approx(ref, abs=1e-6)
+    assert len(t1) == 100

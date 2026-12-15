@@ -114,8 +114,10 @@ class ViewState(QObject):
             self.mono = d[:, 0]
         elif self.channel == AnalysisChannel.RIGHT:
             self.mono = d[:, 1]
-        else:
-            self.mono = 0.5 * (d[:, 0] + d[:, 1])
+        else:                                    # (L + R) / 2 without a second temporary copy of the file
+            mono = np.add(d[:, 0], d[:, 1])
+            mono *= 0.5
+            self.mono = mono
 
     @property
     def fs(self) -> int:

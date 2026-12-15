@@ -65,7 +65,7 @@ def stft_complex(x: np.ndarray, params: StftParams, first_block: int = 0, last_b
 
     Returns (block start samples, X) with X of shape (blocks, N/2 + 1).
     """
-    x = np.asarray(x, dtype=np.float64)
+    x = np.asarray(x)       # no full float64 copy: each frame is converted when it is windowed
     n = params.block_len
     starts = block_starts(len(x), params, first_block, last_block)
     if len(starts) == 0:
@@ -109,7 +109,7 @@ def spectrogram_blocks(x: np.ndarray, fs: float, params: StftParams, blocks: np.
 
     Returns (f in Hz, block centre times in s, level in dBFS with shape (len(blocks), frequencies)).
     """
-    x = np.asarray(x, dtype=np.float64)
+    x = np.asarray(x)       # no full float64 copy: each frame is converted when it is windowed
     n = params.block_len
     blocks = np.asarray(blocks, dtype=np.int64)
     blocks = blocks[(blocks >= 0) & (blocks < n_blocks_total(len(x), params))]
@@ -160,7 +160,7 @@ def welch_statistics(x: np.ndarray, fs: float, params: StftParams, start: int = 
 
     Returns (f in Hz, number of blocks, {key: level in dBFS}). Without a complete block: (f, 0, {}).
     """
-    seg = np.asarray(x[start:stop], dtype=np.float64)
+    seg = np.asarray(x[start:stop])    # no float64 copy of the section; frames become float64
     n = params.block_len
     f = np.fft.rfftfreq(n, 1.0 / fs)
     nb = n_blocks_total(len(seg), params)

@@ -233,7 +233,9 @@ GitHub Actions baut die Pakete auf Linux-, Windows- und macOS-Rechnern und führ
 
 ## 10 Arbeitsplan bis 1.0
 
-**Stand 2026-12-15 (Version 0.2.0):** Schritte 1–5 sind umgesetzt, 57 Tests laufen ohne Bildschirm und Soundkarte. Die Wiedergabe über die Soundkarte (Schritt 5) ist programmiert, aber noch nicht am Gerät gehört und gemessen (F12: Abgleich der Abspielmarke). Offen: Schritt 6 (Leistung mit 10 min Stereo messen), Schritt 7 (Pakete, „Öffnen mit …“), Schritt 8.
+**Stand 2026-12-15 (Version 0.11.1):** Schritte 1–6 sind umgesetzt, 97 Tests laufen ohne Bildschirm und Soundkarte. Die Wiedergabe über die Soundkarte ist programmiert, aber noch nicht am Gerät gehört und gemessen (F12: Abgleich der Abspielmarke). Offen: Schritt 7 (Pakete, „Öffnen mit …“), Schritt 8.
+
+**Schritt 6, Messung (F8)** mit `tools/measure_performance.py`, 10 min Stereo, 48 kHz, offscreen, Linux-Rechner der Entwicklung: Öffnen 0,34 s (danach 0,6 s Rechnung im Hintergrund); Zoom und Verschieben 2 ms Sperre, Spektrogramm nach 10–50 ms; nächster Block 2 ms; Wechsel des Analysekanals 37 ms; Bereichsspektrum der ganzen Datei 1,4 s im Hintergrund (Anzeige „wird berechnet…“); Speicherspitze 0,83 GB (davon 0,24 GB Programm ohne Datei). Vorher: Kanalwechsel 0,41 s und 1,07 GB; behoben durch RMS ohne laufende Summe und ohne float64-Kopien der ganzen Datei. Auf schwächeren Laptops der Studierenden noch zu prüfen.
 
 1. **Gerüst:** `pyproject.toml`, Paketstruktur, `__version__`, pytest, GitHub Actions mit Tests auf drei Plattformen.
 2. **Kern ohne Oberfläche:** `lade()`, Testdateien-Generator, Spektrogramm, Blockspektrum, RMS-Verlauf, Hüllkurve; Abnahmetests zu F1, F4–F7.
