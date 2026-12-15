@@ -70,6 +70,7 @@ class MainWindow(QMainWindow):
         self.timer.timeout.connect(self._tick)
         self.state.region_changed.connect(self._on_region)
         self.state.cursor_changed.connect(self._on_cursor)
+        self.state.a4_changed.connect(lambda _hz: self.retranslate())
         self.retranslate()
 
     # ------------------------------------------------------------------ building
@@ -151,6 +152,7 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda _=False, c=ch: self.state.set_channel(c))
             self.channel_group.addAction(a)
             self.channel_actions[ch] = a
+        self.act_a4 = self.menu_view.addAction("", lambda: self.rows["spectrogram"].ask_a4())
         self.menu_cmap = self.menu_view.addMenu("")
         self.cmap_group = QActionGroup(self)
         self.cmap_actions = {}
@@ -225,6 +227,7 @@ class MainWindow(QMainWindow):
         for key, a in self.track_actions.items():
             a.setText(names[key])
         self.menu_cmap.setTitle(self.tr("Spectrogram colour map"))
+        self.act_a4.setText(self.tr("Reference pitch A4 for note names ({f} Hz)…").format(f=fmt_num(self.state.a4, 1)))
         from .tracks import COLORMAPS
         spec = self.rows["spectrogram"]
         for key, act in self.cmap_actions.items():

@@ -520,3 +520,44 @@ def test_ctrl_drag_in_spectrogram_zooms_frequency_and_sets_region_and_view(win, 
     a, b = win.state.region
     assert a / FS == pytest.approx(1.0, abs=0.01) and b / FS == pytest.approx(2.0, abs=0.01)
     assert inter._rect is None                                              # rubber band removed
+
+
+def test_hover_display_shows_time_frequency_note_and_level(win, qtbot):
+    row = win.rows["spectrogram"]
+    st = win.state
+    win.channel_actions["left"].trigger()                        # 1 kHz sine, peak 0.5
+    st.set_stft(type(st.stft)(1536, "hann", 0.5))                 # 1 kHz on a bin
+    qtbot.waitUntil(lambda: row._spec_data is not None and row._spec_data[2].shape[1] == 769, timeout=5000)
+    vb = row.plot.getPlotItem().vb
+    s, e = st.view
+    scene = vb.mapViewToScene(QPointF((s + e) / 2, 1000.0))
+    row._on_hover(scene)
+    assert row.hover.isVisible()
+    text = row.hover.text()
+    assert "1000" in text.replace(".", "").replace(",", "") and "B5" in text      # 1 kHz is about B5 + 21 ct
+    assert "+21 ct" in text and "dBFS" in text and "−6" in text
+    st.set_a4(415.0)                                              # baroque pitch: 1 kHz is a different note
+    row._on_hover(scene)
+    assert "C6" in row.hover.text() or "B5" in row.hover.text()
+    row._on_hover(QPointF(-1000, -1000))                          # outside the plot: hidden
+    assert not row.hover.isVisible()
+    row._on_side_hover(row.side_plot.getPlotItem().vb.mapViewToScene(QPointF(-50, 1000.0)))
+    assert row.side_hover.isVisible() and "Hz" in row.side_hover.text()
+
+
+def test_reference_pitch_is_saved(win):
+    from audioanalyzer.gui.state import ViewState
+    win.state.set_a4(442.0)
+    assert ViewState().a4 == 442.0
+    assert "442" in win.act_a4.text()
+
+
+def test_side_hover_in_log_mode_finds_the_level(win, qtbot):
+    row = win.rows["spectrogram"]
+    st = win.state
+    win.channel_actions["left"].trigger()
+    st.set_stft(type(st.stft)(1536, "hann", 0.5))
+    row.set_log_frequency(True)
+    row._on_side_hover(row.side_plot.getPlotItem().vb.mapViewToScene(QPointF(-50, np.log10(1000.0))))
+    text = row.side_hover.text()
+    assert "B5" in text and "−6" in text, text

@@ -26,6 +26,7 @@ class ViewState(QObject):
     cursor_changed = Signal(int)                 # cursor (playback start) in samples
     params_changed = Signal()                    # STFT/RMS parameters or analysis channel
     levels_changed = Signal()                    # calibration or reference level
+    a4_changed = Signal(float)                   # reference frequency of A4 for note names
 
     MIN_VIEW_S = 0.002
 
@@ -49,6 +50,7 @@ class ViewState(QObject):
         self.cal_level = s.value("calibration/level", 94.0, float)
         self.ref_on = s.value("reference/on", False, bool)
         self.ref_dbfs = s.value("reference/dbfs", -18.0, float)     # stored in dBFS, shown in the display unit
+        self.a4 = s.value("music/a4", 440.0, float)                  # reference pitch for note names
 
     # ------------------------------------------------------------------ levels: calibration and reference
     @property
@@ -216,6 +218,11 @@ class ViewState(QObject):
     def set_rms_block(self, seconds: float):
         self.rms_block_s = seconds
         self.params_changed.emit()
+
+    def set_a4(self, hz: float):
+        self.a4 = float(hz)
+        QSettings().setValue("music/a4", self.a4)
+        self.a4_changed.emit(self.a4)
 
     def set_channel(self, channel: str):
         self.channel = channel

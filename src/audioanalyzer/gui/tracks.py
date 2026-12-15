@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, Q
 
 from ..dsp import StftParams, block_samples, block_spectrum, rms_track
 from ..dsp.level import STAT_KEYS, level_statistics
+from ..dsp.music import note_name
 from ..dsp.spectrogram import n_blocks_total, spectrogram_blocks, to_log_frequency, welch_statistics, window
 from .state import ViewState
 
@@ -438,6 +439,15 @@ def _freq_label(f: float) -> str:
     return f"{f / 1000:g}k" if f >= 1000 else f"{f:g}"
 
 
+def _hover_label(parent: QWidget) -> QLabel:
+    lbl = QLabel(parent)
+    lbl.setStyleSheet("QLabel { background: rgba(255, 255, 255, 230); color: black; border: 1px solid #333; "
+                      "padding: 2px 4px; }")
+    lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+    lbl.hide()
+    return lbl
+
+
 def _small_spin(lo, hi, decimals, suffix, step) -> QDoubleSpinBox:
     s = QDoubleSpinBox()
     s.setRange(lo, hi)
@@ -511,6 +521,10 @@ class SpectrogramRow(TrackRow):
         self._welch_generation = 0
         self._welch_signals = _StatSignals()
         self._welch_signals.done.connect(self._on_welch)
+        # hover display: time, frequency, note and level at the mouse
+        self._spec_data = None                    # (frequencies of the rows, times of the columns, level)
+        self.hover = _hover_label(self.plot)               # a plain label over the plot, placed at the mouse
+        self.side_hover = _hover_label(self.side_plot)
         # same axis height below both plots, so that the frequencies line up on screen; the side plot copies the
         # frequency range of the spectrogram (a pyqtgraph link would align by pixels and change the range)
         for pl in (self.plot, self.side_plot):
@@ -521,6 +535,9 @@ class SpectrogramRow(TrackRow):
         self._build_controls()
         TimeInteraction(self.plot, scroll, axis_wheel=self._freq_wheel, rect_zoom=self.zoom_to_rectangle)
         self.side_plot.viewport().installEventFilter(self)
+        self.plot.viewport().installEventFilter(self)
+        self.plot.scene().sigMouseMoved.connect(self._on_hover)
+        self.side_plot.scene().sigMouseMoved.connect(self._on_side_hover)
         self._signals = _SpecSignals()
         self._signals.done.connect(self._on_done)
         self._generation = 0
@@ -750,8 +767,81 @@ class SpectrogramRow(TrackRow):
         else:
             self.zoom_frequency(0.8 ** steps, 10 ** y_view if self.log_freq else y_view)
 
+    # ------------------------------------------------------------------ hover display
+    def _hover_text(self, f: float, level: float | None, t: float | None = None) -> str:
+        nn = note_name(f, self.state.a4)
+        note = "" if nn is None else self.tr("{n} {c} ct").format(n=nn[0], c=f"{nn[1]:+.0f}".replace("-", "−"))
+        lines = []
+        if t is not None:
+            lines.append(self.tr("{t} s").format(t=fmt_num(t, 3)))
+        lines.append(self.tr("{f} Hz").format(f=fmt_num(f, 1)) + ("   " + note if note else ""))
+        if level is not None:
+            lines.append(self.tr("{l} dBFS").format(l=fmt_num(level, 1).replace("-", "−")))
+        return "\n".join(lines)
+
+    @staticmethod
+    def _place(label: QLabel, plot: pg.PlotWidget, scene_pos):
+        """Put the label next to the mouse; on the other side if it would leave the plot."""
+        label.adjustSize()
+        m = plot.mapFromScene(scene_pos)
+        x, y = m.x() + 14, m.y() - label.height() - 8
+        if x + label.width() > plot.width():
+            x = m.x() - label.width() - 10
+        if y < 0:
+            y = m.y() + 16
+        label.move(max(0, x), max(0, y))
+        label.raise_()
+
+    def _on_hover(self, scene_pos):
+        vb = self.plot.getPlotItem().vb
+        if self.state.audio is None or not vb.sceneBoundingRect().contains(scene_pos):
+            self.hover.hide()
+            return
+        p = vb.mapSceneToView(scene_pos)
+        f = 10 ** p.y() if self.log_freq else p.y()
+        if not 0 < f <= self._nyquist():
+            self.hover.hide()
+            return
+        level = None
+        if self._spec_data is not None:
+            fr, tc, lv = self._spec_data
+            if len(tc) and tc[0] - (tc[1] - tc[0] if len(tc) > 1 else 1) <= p.x() <= tc[-1] + (tc[-1] - tc[0]) / max(len(tc) - 1, 1):
+                i = int(np.clip(np.searchsorted(tc, p.x()), 1, len(tc) - 1)) if len(tc) > 1 else 0
+                if len(tc) > 1 and abs(tc[i - 1] - p.x()) < abs(tc[i] - p.x()):
+                    i -= 1
+                j = int(np.argmin(np.abs(fr - f)))
+                level = float(lv[i, j])
+        self.hover.setText(self._hover_text(f, level, p.x()))
+        self._place(self.hover, self.plot, scene_pos)
+        self.hover.show()
+
+    def _on_side_hover(self, scene_pos):
+        vb = self.side_plot.getPlotItem().vb
+        if self.state.audio is None or not vb.sceneBoundingRect().contains(scene_pos):
+            self.side_hover.hide()
+            return
+        p = vb.mapSceneToView(scene_pos)
+        f = 10 ** p.y() if self.log_freq else p.y()
+        if not 0 < f <= self._nyquist():
+            self.side_hover.hide()
+            return
+        curve = self.welch_mean if self.side_mode == "region" else self.curve
+        xs, ys = curve.getData()
+        level = None
+        if xs is not None and len(xs):
+            freqs = 10 ** ys if self.log_freq and curve.opts.get("logMode", [False, False])[1] else ys
+            level = float(xs[int(np.argmin(np.abs(np.asarray(freqs) - f)))])
+        self.side_hover.setText(self._hover_text(f, level))
+        self._place(self.side_hover, self.side_plot, scene_pos)
+        self.side_hover.show()
+
     def eventFilter(self, obj, ev):
-        if ev.type() == QEvent.Type.Wheel and self.state.audio is not None:   # wheel over the block spectrum
+        if ev.type() == QEvent.Type.Leave:
+            self.hover.hide()
+            self.side_hover.hide()
+            return False
+        if (ev.type() == QEvent.Type.Wheel and self.state.audio is not None
+                and obj is self.side_plot.viewport()):                        # wheel over the block spectrum
             d = ev.angleDelta()
             y = self.side_plot.getPlotItem().vb.mapSceneToView(self.side_plot.mapToScene(ev.position().toPoint())).y()
             self._freq_wheel((d.y() or d.x()) / 120.0, ev.modifiers(), y)
@@ -772,6 +862,14 @@ class SpectrogramRow(TrackRow):
         self._request_welch()
 
     # ------------------------------------------------------------------ right panel: block or region (Welch)
+    def ask_a4(self):
+        from PySide6.QtWidgets import QInputDialog
+        hz, ok = QInputDialog.getDouble(self, self.tr("Reference pitch"),
+                                        self.tr("Frequency of A4 for the note names (Hz):"), self.state.a4,
+                                        380.0, 500.0, 1)
+        if ok:
+            self.state.set_a4(hz)
+
     def set_colormap(self, key: str):
         from PySide6.QtCore import QSettings
         cmap = COLORMAPS[key][1]()
@@ -892,6 +990,7 @@ class SpectrogramRow(TrackRow):
             return
         p = self.state.stft
         dt = (blocks[1] - blocks[0]) * p.hop / self.state.fs if len(blocks) > 1 else p.hop / self.state.fs
+        self._spec_data = (f, t, level)
         self.image.setImage(level.T, autoLevels=False, levels=self.colorbar.levels())
         if self.log_freq:                       # rows are equally spaced in log10(f)
             lf = np.log10(f)
@@ -916,6 +1015,8 @@ class SpectrogramRow(TrackRow):
         a.setChecked(self.log_freq)
         a.toggled.connect(self.set_log_frequency)
         menu.addAction(self.tr("Whole frequency range"), self.reset_frequency_range)
+        menu.addAction(self.tr("Reference pitch A4 ({f} Hz)…").format(f=fmt_num(self.state.a4, 1)),
+                       self.ask_a4)
         sub = menu.addMenu(self.tr("Colour map"))
         group = QActionGroup(sub)
         for key, (name, _) in COLORMAPS.items():

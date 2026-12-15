@@ -4,7 +4,7 @@
 
 **English:** A free tool to view and listen to audio files: waveform, spectrogram with block spectrum, level over time and looped playback. Developed alongside the course *Signal Processing 2* at Jade University of Applied Sciences; runs on Linux, Windows and macOS. User interface in English and German.
 
-**Stand / Status:** 0.12.1, auf dem Weg zu 1.0 / on the way to 1.0. Planung / plan: [planAA.md](planAA.md) (Deutsch).
+**Stand / Status:** 0.13.0, auf dem Weg zu 1.0 / on the way to 1.0. Planung / plan: [planAA.md](planAA.md) (Deutsch).
 
 ## Fertige Pakete / Ready-made packages
 
@@ -15,6 +15,8 @@ Ab Version 1.0 auf der Seite *Releases* / from version 1.0 on the *Releases* pag
 - **macOS:** `AudioAnalyzer-<version>-macos-<arch>.zip` entpacken; die App ist nicht signiert: beim ersten Start Rechtsklick → Öffnen / the app is not signed: first start with right-click → Open.
 
 Prüfen ohne Bildschirm / check without a screen: `AudioAnalyzer --self-test datei.wav`.
+
+Aus dem Quelltext für den eigenen Benutzer installieren oder aktualisieren (Linux) / install or update from source for the current user (Linux): `tools/install_user.sh`.
 
 ## Aus dem Quelltext / From source
 
