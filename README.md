@@ -4,7 +4,7 @@
 
 **English:** A free tool to view and listen to audio files: waveform, spectrogram with block spectrum, level over time and looped playback. Developed alongside the course *Signal Processing 2* at Jade University of Applied Sciences; runs on Linux, Windows and macOS. User interface in English and German.
 
-**Stand / Status:** 0.17.1, auf dem Weg zu 1.0 / on the way to 1.0. Planung / plan: [planAA.md](planAA.md) (Deutsch).
+**Stand / Status:** 0.18.0, auf dem Weg zu 1.0 / on the way to 1.0. Planung / plan: [planAA.md](planAA.md) (Deutsch).
 
 ## Fertige Pakete / Ready-made packages
 
@@ -47,7 +47,7 @@ Python 3.12 oder neuer / or newer. Formate / formats: WAV, FLAC, OGG, MP3 (bis 1
 | Strg + Ziehen im Spektrogramm / Ctrl + drag in the spectrogram | Rechteck: Frequenz, Bereich und Ansicht / rectangle: frequency, region and view |
 | ← / → | vorheriger/nächster Block / previous/next block |
 | Strg + Umschalt + Rad / Ctrl + Shift + wheel | Amplitude zoomen (Wellenformen) / zoom the amplitude (waveforms) |
-| Griffe der Farbskala / colour bar handles | dB-Bereich der Farben / dB range of the colours |
+| Griffe der Farbskala, Knopf Auto / colour bar handles, Auto button | dB-Bereich der Farben, Auto passt ihn an / dB range of the colours, Auto fits it |
 | L | Schleife / loop |
 | B | gewählter Block als Bereich / selected block as region |
 | Pos1 / Home | ganze Datei / whole file |

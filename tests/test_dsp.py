@@ -180,3 +180,17 @@ def test_rms_track_fast_path_equals_running_sum():
     ref = 10 * np.log10(2 * np.mean(x[:1000].astype(np.float64) ** 2))
     assert a[0] == pytest.approx(ref, abs=1e-9) and b[0] == pytest.approx(ref, abs=1e-6)
     assert len(t1) == 100
+
+
+def test_auto_level_range_fits_maximum_and_noise_floor():
+    from audioanalyzer.dsp.spectrogram import auto_level_range
+    rng = np.random.default_rng(1)
+    level = rng.normal(-130, 3, (200, 300))       # noise floor near -130 dB
+    level[50, :] = -12.3                          # one tone
+    level[0, 0] = -np.inf                         # empty bin: ignored
+    lo, hi = auto_level_range(level)
+    assert hi == -10                              # maximum rounded up to 5 dB
+    assert -145 <= lo <= -130 and lo % 5 == 0     # 5 % percentile of the floor, rounded down
+    assert auto_level_range(np.full((4, 4), -50.0)) == (-70.0, -50.0)   # minimum span 20 dB
+    with pytest.raises(ValueError):
+        auto_level_range(np.full(3, np.nan))

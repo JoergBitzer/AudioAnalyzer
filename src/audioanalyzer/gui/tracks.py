@@ -18,7 +18,8 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, Q
 from ..dsp import StftParams, block_samples, block_spectrum, rms_track
 from ..dsp.level import STAT_KEYS, level_statistics
 from ..dsp.music import note_name
-from ..dsp.spectrogram import n_blocks_total, spectrogram_blocks, to_log_frequency, welch_statistics, window
+from ..dsp.spectrogram import (auto_level_range, n_blocks_total, spectrogram_blocks, to_log_frequency,
+                               welch_statistics, window)
 from .state import ViewState
 
 pg.setConfigOptions(imageAxisOrder="row-major", antialias=False)
@@ -577,6 +578,7 @@ class SpectrogramRow(TrackRow):
         self.spin_db_lo = _small_spin(*ColourScale.AXIS, 0, " dB", 5)
         self.spin_db_hi = _small_spin(*ColourScale.AXIS, 0, " dB", 5)
         self.btn_db_reset = QToolButton()
+        self.btn_db_auto = QToolButton()
         self.lbl_f = QLabel()
         self.lbl_db = QLabel()
         self.btn_block = QToolButton(checkable=True, checked=True)
@@ -590,7 +592,7 @@ class SpectrogramRow(TrackRow):
         h2 = self.header2
         for w in (self.cmb_n, self.cmb_win, self.cmb_ov, QLabel("  "), self.cmb_axis, self.lbl_f, self.spin_f_lo,
                   QLabel("–"), self.spin_f_hi, self.btn_f_reset, QLabel("  "), self.lbl_db, self.spin_db_lo,
-                  QLabel("–"), self.spin_db_hi, self.btn_db_reset):
+                  QLabel("–"), self.spin_db_hi, self.btn_db_auto, self.btn_db_reset):
             h2.addWidget(w)
         h2.addStretch(1)
         self._sync_stft_controls()
@@ -604,6 +606,7 @@ class SpectrogramRow(TrackRow):
         self.spin_db_lo.valueChanged.connect(lambda v: self.set_levels(v, self.colorbar.levels()[1]))
         self.spin_db_hi.valueChanged.connect(lambda v: self.set_levels(self.colorbar.levels()[0], v))
         self.btn_db_reset.clicked.connect(lambda: self.set_levels(*LEVEL_RANGE))
+        self.btn_db_auto.clicked.connect(self.auto_levels)
         self.btn_block.toggled.connect(self.block_row_toggled.emit)
         self.btn_spectrum.toggled.connect(self.set_block_spectrum_visible)
         self._sync_level_controls()
@@ -671,6 +674,9 @@ class SpectrogramRow(TrackRow):
         self.btn_f_reset.setToolTip(self.tr("Whole frequency range"))
         self.btn_db_reset.setText("↺")
         self.btn_db_reset.setToolTip(self.tr("Colour range −120 … 0 dBFS"))
+        self.btn_db_auto.setText(self.tr("Auto"))
+        self.btn_db_auto.setToolTip(self.tr("Fit the colour range to the visible spectrogram once: top = maximum, "
+                                            "bottom = 5 % percentile (noise floor); 5 dB steps"))
         tip = self.tr("Wheel over the frequency axis or the block spectrum: zoom frequency; Shift + wheel: move. "
                       "Ctrl + drag in the spectrogram: rectangle = frequency range, region and view")
         self.spin_f_lo.setToolTip(tip)
@@ -691,6 +697,24 @@ class SpectrogramRow(TrackRow):
             return
         self.colorbar.setLevels((lo, hi))
         self._on_levels()
+
+    def auto_levels(self) -> bool:
+        """Set the colour range once from the spectrogram shown now (visible time and frequency range)."""
+        data = getattr(self, "_spec_data", None)
+        if data is None or self.state.audio is None:
+            return False
+        f, t, level = data
+        rows = (f >= self.f_range[0]) & (f <= self.f_range[1])      # rows are in Hz on both axes
+        view = self.state.view
+        cols = (t >= view[0]) & (t <= view[1])
+        part = level[np.ix_(cols, rows)] if rows.any() and cols.any() else level   # level: (time, frequency)
+        try:
+            lo, hi = auto_level_range(part)
+        except ValueError:
+            return False
+        lo, hi = max(lo, ColourScale.AXIS[0]), min(hi, ColourScale.AXIS[1])
+        self.set_levels(lo, hi)
+        return True
 
     def _on_levels(self, *_):
         lo, hi = self.colorbar.levels()

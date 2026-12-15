@@ -677,3 +677,15 @@ def test_help_shortcuts_dialog_lists_every_menu_shortcut_and_follows_language(wi
     assert "Keyboard and mouse" in dlg.browser.toPlainText()
     win.act_shortcuts.trigger()                     # second call reuses the window
     assert win.shortcuts_dialog is dlg
+
+
+def test_auto_colour_range_from_the_visible_spectrogram(win, qtbot):
+    row = win.rows["spectrogram"]
+    qtbot.waitUntil(lambda: getattr(row, "_spec_data", None) is not None, timeout=5000)
+    row.btn_db_auto.click()
+    lo, hi = row.colorbar.levels()
+    assert hi == pytest.approx(np.ceil(np.nanmax(row._spec_data[2]) / 5) * 5)
+    assert hi - lo >= 20 and lo % 5 == 0
+    assert (row.spin_db_lo.value(), row.spin_db_hi.value()) == (lo, hi)
+    row.btn_db_reset.click()
+    assert row.colorbar.levels() == pytest.approx((-120, 0))

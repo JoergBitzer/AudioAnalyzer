@@ -189,3 +189,17 @@ def welch_statistics(x: np.ndarray, fs: float, params: StftParams, start: int = 
     out.update(dict(zip(keys, q)))
     floor = 10 ** (FLOOR_DB / 10)
     return f, nb, {k: 10.0 * np.log10(np.maximum(v, floor)) for k, v in out.items()}
+
+
+def auto_level_range(level: np.ndarray, step: float = 5.0, low_percentile: float = 5.0,
+                     min_span: float = 20.0) -> tuple[float, float]:
+    """Colour range (dB) that fits the data: top = maximum, bottom = ``low_percentile`` of all values (so the noise
+    floor is visible but a few empty bins do not stretch the range); both rounded outwards to ``step`` dB."""
+    v = np.asarray(level, dtype=float)
+    v = v[np.isfinite(v)]
+    if v.size == 0:
+        raise ValueError("no finite levels")
+    hi = np.ceil(v.max() / step) * step
+    lo = np.floor(np.percentile(v, low_percentile) / step) * step
+    lo = min(lo, hi - min_span)
+    return float(lo), float(hi)
