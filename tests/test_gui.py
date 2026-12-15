@@ -427,3 +427,35 @@ def test_rms_statistics_curves_and_floor(win, qtbot):
     _, mx = row.stat_curves["max"].getData()
     assert np.allclose(mx, -6.02 + 114.0, atol=0.02)
     assert row.spin_floor.value() == pytest.approx(-140 + 114)
+
+
+def test_right_panel_region_spectrum_welch_with_statistics(win, qtbot):
+    row = win.rows["spectrogram"]
+    st = win.state
+    win.channel_actions["left"].trigger()               # 1 kHz sine, peak 0.5
+    st.set_stft(type(st.stft)(1536, "hann", 0.5))        # 1 kHz on a bin
+    row.set_side_mode("region")
+    assert not row.curve.isVisible() and row.welch_mean.isVisible() is not None
+    qtbot.waitUntil(lambda: row._welch is not None, timeout=5000)
+    f, nb, d = row._welch
+    assert nb == n_blocks_whole(st)                     # no region: whole file
+    lv, ff = row.welch_mean.getData()
+    i = int(np.argmin(np.abs(ff - 1000)))
+    assert lv[i] == pytest.approx(-6.02, abs=0.02)
+    assert all(row.welch_curves[k].isVisible() for k in ("max", "p50", "min"))     # all by default
+    assert "whole file" in row.lbl_side.text()
+    st.set_region((FS, 2 * FS))
+    qtbot.waitUntil(lambda: row._welch is not None, timeout=5000)
+    assert row._welch[1] < nb and "1.00" in row.lbl_side.text().replace(",", ".")
+    row.set_spectrum_statistic_visible("p1", False)
+    assert not row.welch_curves["p1"].isVisible() and "1 %" not in row.side_legend.text()
+    row.set_log_frequency(True)
+    lv, ff = row.welch_mean.getData()
+    assert ff[0] > 0                                     # no 0 Hz on the log axis
+    row.set_side_mode("block")
+    assert row.curve.isVisible() and not row.welch_mean.isVisible() and not row.side_legend.isVisible()
+
+
+def n_blocks_whole(st):
+    from audioanalyzer.dsp.spectrogram import n_blocks_total
+    return n_blocks_total(st.audio.n_samples, st.stft)

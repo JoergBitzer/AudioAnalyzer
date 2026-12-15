@@ -135,3 +135,57 @@ def to_log_frequency(level: np.ndarray, f: np.ndarray, f_low: float, n_rows: int
     i0 = np.clip(np.floor(pos).astype(np.int64), 0, len(f) - 2)
     w = (pos - i0)[None, :]
     return grid, level[:, i0] * (1.0 - w) + level[:, i0 + 1] * w
+
+
+SPEC_STAT_PERCENT = {"p99": 99.0, "p75": 75.0, "p50": 50.0, "p25": 25.0, "p5": 5.0, "p1": 1.0}
+
+
+def _amplitude_factors(n_fft: int) -> np.ndarray:
+    c = np.full(n_fft // 2 + 1, 2.0)
+    c[0] = 1.0
+    if n_fft % 2 == 0:
+        c[-1] = 1.0
+    return c
+
+
+def welch_statistics(x: np.ndarray, fs: float, params: StftParams, start: int = 0, stop: int | None = None,
+                     max_stat_blocks: int = 4000, chunk_blocks: int = 1024):
+    """Spectrum of a section: Welch average plus statistics over the blocks, per frequency.
+
+    Same framing, window and level convention as :func:`spectrogram` (a sine with peak A on a bin reads
+    20*lg(A) dBFS). ``"mean"`` is the Welch periodogram: the power averaged over all blocks of the section, in dB.
+    ``"max"``, ``"min"`` and the percentiles ``"p99" ... "p1"`` describe how the level of each frequency is
+    distributed over the blocks. Max, min and mean use every block; the percentiles use at most
+    ``max_stat_blocks`` evenly spaced blocks (all blocks if there are fewer).
+
+    Returns (f in Hz, number of blocks, {key: level in dBFS}). Without a complete block: (f, 0, {}).
+    """
+    seg = np.asarray(x[start:stop], dtype=np.float64)
+    n = params.block_len
+    f = np.fft.rfftfreq(n, 1.0 / fs)
+    nb = n_blocks_total(len(seg), params)
+    if nb == 0:
+        return f, 0, {}
+    w = window(params.window, n)
+    scale = _amplitude_factors(n) / np.sum(w)
+    view = np.lib.stride_tricks.sliding_window_view(seg, n)
+
+    def power(blocks):
+        return (np.abs(np.fft.rfft(view[blocks * params.hop] * w, axis=-1)) * scale) ** 2
+
+    acc = np.zeros(len(f))
+    pmax = np.zeros(len(f))
+    pmin = np.full(len(f), np.inf)
+    for i in range(0, nb, chunk_blocks):
+        p = power(np.arange(i, min(i + chunk_blocks, nb)))
+        acc += p.sum(axis=0)
+        pmax = np.maximum(pmax, p.max(axis=0))
+        pmin = np.minimum(pmin, p.min(axis=0))
+    out = {"mean": acc / nb, "max": pmax, "min": pmin}
+    idx = np.unique(np.linspace(0, nb - 1, min(nb, max_stat_blocks)).round().astype(np.int64))
+    sample = np.concatenate([power(idx[i:i + chunk_blocks]) for i in range(0, len(idx), chunk_blocks)])
+    keys = list(SPEC_STAT_PERCENT)
+    q = np.quantile(sample, np.array([SPEC_STAT_PERCENT[k] for k in keys]) / 100.0, axis=0)
+    out.update(dict(zip(keys, q)))
+    floor = 10 ** (FLOOR_DB / 10)
+    return f, nb, {k: 10.0 * np.log10(np.maximum(v, floor)) for k, v in out.items()}

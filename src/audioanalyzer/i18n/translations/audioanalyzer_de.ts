@@ -4,41 +4,41 @@
 <context>
     <name>BlockRow</name>
     <message>
-        <location filename="../../gui/tracks.py" line="787"/>
-        <location filename="../../gui/tracks.py" line="799"/>
+        <location filename="../../gui/tracks.py" line="932"/>
+        <location filename="../../gui/tracks.py" line="944"/>
         <source>Time in the block</source>
         <translation>Zeit im Block</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="788"/>
-        <location filename="../../gui/tracks.py" line="800"/>
+        <location filename="../../gui/tracks.py" line="933"/>
+        <location filename="../../gui/tracks.py" line="945"/>
         <source>Amplitude</source>
         <translation>Amplitude</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="793"/>
-        <location filename="../../gui/tracks.py" line="801"/>
-        <location filename="../../gui/tracks.py" line="819"/>
+        <location filename="../../gui/tracks.py" line="938"/>
+        <location filename="../../gui/tracks.py" line="946"/>
+        <location filename="../../gui/tracks.py" line="964"/>
         <source>Selected block</source>
         <translation>Gewählter Block</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="820"/>
+        <location filename="../../gui/tracks.py" line="965"/>
         <source>multiplied by the window</source>
         <translation>mit dem Fenster multipliziert</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="820"/>
+        <location filename="../../gui/tracks.py" line="965"/>
         <source>without window</source>
         <translation>ohne Fenster</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="823"/>
+        <location filename="../../gui/tracks.py" line="968"/>
         <source>Amplitude: automatic (Ctrl + Shift + wheel zooms)</source>
         <translation>Amplitude: automatisch (Strg + Umschalt + Mausrad zoomt)</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="825"/>
+        <location filename="../../gui/tracks.py" line="970"/>
         <source>Multiply by the window</source>
         <translation>Mit dem Fenster multiplizieren</translation>
     </message>
@@ -337,12 +337,12 @@
 <context>
     <name>Overview</name>
     <message>
-        <location filename="../../gui/tracks.py" line="1155"/>
+        <location filename="../../gui/tracks.py" line="1303"/>
         <source>view</source>
         <translation>Ansicht</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="1156"/>
+        <location filename="../../gui/tracks.py" line="1304"/>
         <source>block / region</source>
         <translation>Block / Bereich</translation>
     </message>
@@ -350,140 +350,145 @@
 <context>
     <name>RmsRow</name>
     <message>
-        <location filename="../../gui/tracks.py" line="973"/>
+        <location filename="../../gui/tracks.py" line="1120"/>
         <source>reference {v} {u}</source>
         <translation>Referenz {v} {u}</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="985"/>
+        <location filename="../../gui/tracks.py" line="1132"/>
         <source>region: {v} dBFS</source>
         <translation>Bereich: {v} dBFS</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="992"/>
+        <location filename="../../gui/tracks.py" line="1139"/>
         <source>Reference</source>
         <translation>Referenz</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="993"/>
+        <location filename="../../gui/tracks.py" line="1140"/>
         <source>Show a reference line, e.g. a target level</source>
         <translation>Referenzlinie zeigen, z. B. einen Zielpegel</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="994"/>
+        <location filename="../../gui/tracks.py" line="1141"/>
         <source>Calibration</source>
         <translation>Kalibrierung</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="995"/>
+        <location filename="../../gui/tracks.py" line="1142"/>
         <source>Show levels in dB SPL: the entered dBFS value (RMS, AES17) corresponds to the entered sound pressure level</source>
         <translation>Pegel in dB SPL zeigen: Der eingegebene dBFS-Wert (RMS, AES17) entspricht dem eingegebenen Schalldruckpegel</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="997"/>
+        <location filename="../../gui/tracks.py" line="1144"/>
         <source>from region</source>
         <translation>aus Bereich</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="998"/>
+        <location filename="../../gui/tracks.py" line="1145"/>
         <source>Use the RMS of the region (e.g. a recorded calibrator tone) as the dBFS value</source>
         <translation>RMS des Bereichs (z. B. eines aufgenommenen Kalibratortons) als dBFS-Wert übernehmen</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="1001"/>
+        <location filename="../../gui/tracks.py" line="1148"/>
         <source>Floor:</source>
         <translation>Untergrenze:</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="1002"/>
+        <location filename="../../gui/tracks.py" line="1149"/>
         <source>Lowest level shown; lower values (e.g. a minimum of 0, i.e. minus infinity dB) are drawn at this floor</source>
         <translation>Niedrigster angezeigter Pegel; kleinere Werte (z. B. ein Minimum von 0, also minus unendlich dB) werden auf dieser Untergrenze gezeichnet</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="1013"/>
+        <location filename="../../gui/tracks.py" line="1155"/>
+        <source>RMS</source>
+        <translation>RMS</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="1161"/>
         <source>statistics of |x| per block; right-click to choose</source>
         <translation>Statistik von |x| je Block; Auswahl mit Rechtsklick</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="1071"/>
+        <location filename="../../gui/tracks.py" line="1219"/>
         <source>AES17, channel: {c}</source>
         <translation>AES17, Kanal: {c}</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="1074"/>
+        <location filename="../../gui/tracks.py" line="1222"/>
         <source>Statistics of |x| per block</source>
         <translation>Statistik von |x| je Block</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="1080"/>
+        <location filename="../../gui/tracks.py" line="1228"/>
         <source>Show all</source>
         <translation>Alle zeigen</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="1081"/>
+        <location filename="../../gui/tracks.py" line="1229"/>
         <source>Hide all</source>
         <translation>Alle ausblenden</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="1087"/>
+        <location filename="../../gui/tracks.py" line="1235"/>
         <source>Level axis: default range</source>
         <translation>Pegelachse: Standardbereich</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="897"/>
-        <location filename="../../gui/tracks.py" line="1057"/>
-        <location filename="../../gui/tracks.py" line="1070"/>
+        <location filename="../../gui/tracks.py" line="1042"/>
+        <location filename="../../gui/tracks.py" line="1205"/>
+        <location filename="../../gui/tracks.py" line="1218"/>
         <source>RMS level</source>
         <translation>RMS-Pegel</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="852"/>
+        <location filename="../../gui/tracks.py" line="997"/>
         <source>Max</source>
         <translation>Max</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="853"/>
+        <location filename="../../gui/tracks.py" line="998"/>
         <source>99 %</source>
         <translation>99 %</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="854"/>
+        <location filename="../../gui/tracks.py" line="999"/>
         <source>75 %</source>
         <translation>75 %</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="855"/>
+        <location filename="../../gui/tracks.py" line="1000"/>
         <source>50 % (median)</source>
         <translation>50 % (Median)</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="856"/>
+        <location filename="../../gui/tracks.py" line="1001"/>
         <source>25 %</source>
         <translation>25 %</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="857"/>
+        <location filename="../../gui/tracks.py" line="1002"/>
         <source>5 %</source>
         <translation>5 %</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="858"/>
+        <location filename="../../gui/tracks.py" line="1003"/>
         <source>1 %</source>
         <translation>1 %</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="859"/>
+        <location filename="../../gui/tracks.py" line="1004"/>
         <source>Min</source>
         <translation>Min</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="975"/>
+        <location filename="../../gui/tracks.py" line="1122"/>
         <source>Level</source>
         <translation>Pegel</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="1000"/>
-        <location filename="../../gui/tracks.py" line="1082"/>
+        <location filename="../../gui/tracks.py" line="1147"/>
+        <location filename="../../gui/tracks.py" line="1230"/>
         <source>Block length</source>
         <translation>Blocklänge</translation>
     </message>
@@ -491,135 +496,201 @@
 <context>
     <name>SpectrogramRow</name>
     <message>
-        <location filename="../../gui/tracks.py" line="380"/>
+        <location filename="../../gui/tracks.py" line="394"/>
         <source>Hann</source>
         <translation>Hann</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="381"/>
+        <location filename="../../gui/tracks.py" line="395"/>
         <source>Hamming</source>
         <translation>Hamming</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="382"/>
+        <location filename="../../gui/tracks.py" line="396"/>
         <source>Blackman-Harris</source>
         <translation>Blackman-Harris</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="383"/>
+        <location filename="../../gui/tracks.py" line="397"/>
         <source>Rectangular</source>
         <translation>Rechteck</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="506"/>
-        <location filename="../../gui/tracks.py" line="508"/>
+        <location filename="../../gui/tracks.py" line="549"/>
+        <location filename="../../gui/tracks.py" line="551"/>
         <source>Frequency</source>
         <translation>Frequenz</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="513"/>
+        <location filename="../../gui/tracks.py" line="556"/>
         <source>dBFS</source>
         <translation>dBFS</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="519"/>
+        <location filename="../../gui/tracks.py" line="562"/>
         <source>linear</source>
         <translation>linear</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="520"/>
+        <location filename="../../gui/tracks.py" line="563"/>
         <source>logarithmic</source>
         <translation>logarithmisch</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="521"/>
+        <location filename="../../gui/tracks.py" line="564"/>
         <source>Frequency axis</source>
         <translation>Frequenzachse</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="522"/>
+        <location filename="../../gui/tracks.py" line="565"/>
         <source>f:</source>
         <translation>f:</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="523"/>
+        <location filename="../../gui/tracks.py" line="566"/>
         <source>Block</source>
         <translation>Block</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="524"/>
+        <location filename="../../gui/tracks.py" line="567"/>
         <source>Show or hide the track “selected block”</source>
         <translation>Spur „Gewählter Block“ ein- oder ausblenden</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="525"/>
+        <location filename="../../gui/tracks.py" line="555"/>
+        <location filename="../../gui/tracks.py" line="568"/>
         <source>Spectrum</source>
         <translation>Spektrum</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="526"/>
-        <source>Show or hide the block spectrum</source>
-        <translation>Blockspektrum ein- oder ausblenden</translation>
+        <location filename="../../gui/tracks.py" line="828"/>
+        <source>Right panel</source>
+        <translation>Rechte Anzeige</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="527"/>
+        <location filename="../../gui/tracks.py" line="829"/>
+        <source>Spectrum of the selected block</source>
+        <translation>Spektrum des gewählten Blocks</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="830"/>
+        <source>Spectrum of the region (Welch); whole file without a region</source>
+        <translation>Spektrum des Bereichs (Welch); ohne Bereich ganze Datei</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="834"/>
+        <source>Statistics per frequency (region)</source>
+        <translation>Statistik je Frequenz (Bereich)</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="841"/>
+        <source>Show all</source>
+        <translation>Alle zeigen</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="842"/>
+        <source>Hide all</source>
+        <translation>Alle ausblenden</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="575"/>
         <source>Colours:</source>
         <translation>Farben:</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="529"/>
-        <location filename="../../gui/tracks.py" line="697"/>
+        <location filename="../../gui/tracks.py" line="577"/>
+        <location filename="../../gui/tracks.py" line="827"/>
         <source>Whole frequency range</source>
         <translation>Ganzer Frequenzbereich</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="531"/>
+        <location filename="../../gui/tracks.py" line="579"/>
         <source>Colour range −120 … 0 dBFS</source>
         <translation>Farbbereich −120 … 0 dBFS</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="532"/>
+        <location filename="../../gui/tracks.py" line="580"/>
         <source>Wheel over the frequency axis or the block spectrum: zoom frequency; Shift + wheel: move</source>
         <translation>Mausrad über der Frequenzachse oder dem Blockspektrum: Frequenz zoomen; Umschalt + Mausrad: verschieben</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="535"/>
+        <location filename="../../gui/tracks.py" line="583"/>
         <source>Drag the two handles of the colour bar, or type the values</source>
         <translation>Die beiden Griffe der Farbskala ziehen oder die Werte eingeben</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="693"/>
+        <location filename="../../gui/tracks.py" line="732"/>
+        <source>whole file</source>
+        <translation>ganze Datei</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="735"/>
+        <source>{a}–{b} s</source>
+        <translation>{a}–{b} s</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="737"/>
+        <source>computing…</source>
+        <translation>wird berechnet…</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="739"/>
+        <source>{n} blocks</source>
+        <translation>{n} Blöcke</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="752"/>
+        <source>Welch mean</source>
+        <translation>Welch-Mittel</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="823"/>
         <source>Logarithmic frequency axis</source>
         <translation>Logarithmische Frequenzachse</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="417"/>
-        <location filename="../../gui/tracks.py" line="541"/>
+        <location filename="../../gui/tracks.py" line="451"/>
+        <location filename="../../gui/tracks.py" line="589"/>
         <source>Spectrogram and block spectrum</source>
         <translation>Spektrogramm und Blockspektrum</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="542"/>
+        <location filename="../../gui/tracks.py" line="569"/>
+        <source>Show or hide the spectrum on the right</source>
+        <translation>Spektrum rechts ein- oder ausblenden</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="570"/>
+        <source>of the block</source>
+        <translation>des Blocks</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="571"/>
+        <source>of the region (Welch)</source>
+        <translation>des Bereichs (Welch)</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="572"/>
+        <source>Right panel: spectrum of the selected block, or Welch average and statistics per frequency over the yellow region (whole file without a region)</source>
+        <translation>Rechte Anzeige: Spektrum des gewählten Blocks oder Welch-Mittel und Statistik je Frequenz über den gelben Bereich (ohne Bereich die ganze Datei)</translation>
+    </message>
+    <message>
+        <location filename="../../gui/tracks.py" line="590"/>
         <source>channel: {c}</source>
         <translation>Kanal: {c}</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="516"/>
+        <location filename="../../gui/tracks.py" line="559"/>
         <source>Block length N</source>
         <translation>Blocklänge N</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="512"/>
-        <source>Block spectrum</source>
-        <translation>Blockspektrum</translation>
-    </message>
-    <message>
-        <location filename="../../gui/tracks.py" line="517"/>
+        <location filename="../../gui/tracks.py" line="560"/>
         <source>Window</source>
         <translation>Fenster</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="518"/>
+        <location filename="../../gui/tracks.py" line="561"/>
         <source>Overlap</source>
         <translation>Überlappung</translation>
     </message>
@@ -627,7 +698,7 @@
 <context>
     <name>TrackRow</name>
     <message>
-        <location filename="../../gui/tracks.py" line="265"/>
+        <location filename="../../gui/tracks.py" line="268"/>
         <source>Hide track</source>
         <translation>Spur ausblenden</translation>
     </message>
@@ -635,44 +706,44 @@
 <context>
     <name>WaveformRow</name>
     <message>
-        <location filename="../../gui/tracks.py" line="713"/>
-        <location filename="../../gui/tracks.py" line="758"/>
+        <location filename="../../gui/tracks.py" line="858"/>
+        <location filename="../../gui/tracks.py" line="903"/>
         <source>Amplitude</source>
         <translation>Amplitude</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="721"/>
-        <location filename="../../gui/tracks.py" line="757"/>
+        <location filename="../../gui/tracks.py" line="866"/>
+        <location filename="../../gui/tracks.py" line="902"/>
         <source>Waveform</source>
         <translation>Wellenform</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="729"/>
+        <location filename="../../gui/tracks.py" line="874"/>
         <source>Amplitude: full scale (Ctrl + Shift + wheel zooms)</source>
         <translation>Amplitude: Vollaussteuerung (Strg + Umschalt + Mausrad zoomt)</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="769"/>
+        <location filename="../../gui/tracks.py" line="914"/>
         <source>{fmt} {sub}, {fs} Hz, {ch} ch</source>
         <translation>{fmt} {sub}, {fs} Hz, {ch} Kanäle</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="770"/>
+        <location filename="../../gui/tracks.py" line="915"/>
         <source>Duration: {d} s</source>
         <translation>Dauer: {d} s</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="771"/>
+        <location filename="../../gui/tracks.py" line="916"/>
         <source>Loaded with: {l}</source>
         <translation>Geladen mit: {l}</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="772"/>
+        <location filename="../../gui/tracks.py" line="917"/>
         <source>Selected block {i}</source>
         <translation>Gewählter Block {i}</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="773"/>
+        <location filename="../../gui/tracks.py" line="918"/>
         <source>{a} s to {b} s</source>
         <translation>{a} s bis {b} s</translation>
     </message>
@@ -680,22 +751,22 @@
 <context>
     <name>tracks</name>
     <message>
-        <location filename="../../gui/tracks.py" line="702"/>
+        <location filename="../../gui/tracks.py" line="847"/>
         <source>mono</source>
         <translation>mono</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="703"/>
+        <location filename="../../gui/tracks.py" line="848"/>
         <source>L</source>
         <translation>L</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="704"/>
+        <location filename="../../gui/tracks.py" line="849"/>
         <source>R</source>
         <translation>R</translation>
     </message>
     <message>
-        <location filename="../../gui/tracks.py" line="705"/>
+        <location filename="../../gui/tracks.py" line="850"/>
         <source>(L+R)/2</source>
         <translation>(L+R)/2</translation>
     </message>

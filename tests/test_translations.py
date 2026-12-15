@@ -34,3 +34,13 @@ def test_list_contains_all_texts_from_the_code(ts, tmp_path):
     subprocess.run([str(lupdate), *sources, "-ts", str(fresh)], check=True, capture_output=True)
     missing = set(messages(fresh)) - set(messages(ts))
     assert not missing, f"run tools/update_translations.py and translate: {sorted(missing)}"
+
+
+def test_no_literal_translation_inside_f_strings():
+    """pyside6-lupdate does not see tr("...") inside an f-string; such texts would stay untranslated."""
+    import re
+    # a literal source text: .tr("...") or translate("context", "...") within the braces of an f-string
+    pattern = re.compile(r"""f(["']).*?\{[^}]*(?:\.tr\(\s*["']|translate\(\s*["'][^"']*["']\s*,\s*["'])""")
+    hits = [f"{p.name}:{i}" for p in PKG.rglob("*.py")
+            for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if pattern.search(line)]
+    assert not hits, hits

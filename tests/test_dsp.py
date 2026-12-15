@@ -131,3 +131,35 @@ def test_level_statistics_chunking_gives_same_result():
     _, a = level_statistics(x, FS, 1000)
     _, b = level_statistics(x, FS, 1000, chunk_samples=3000)
     assert all(np.allclose(a[k], b[k]) for k in a)
+
+
+def test_welch_mean_equals_scipy_and_sine_level():
+    from audioanalyzer.dsp.spectrogram import welch_statistics
+    p = StftParams(block_len=1536, window="hann", overlap=0.5)
+    rng = np.random.default_rng(7)
+    x = sine(1000, FS, 2.0) + 0.01 * rng.normal(size=2 * FS)
+    f, nb, st = welch_statistics(x, FS, p, start=4800, stop=4800 + FS)
+    assert nb == n_blocks_total(FS, p)
+    fw, pxx = signal.welch(x[4800:4800 + FS], FS, window="hann", nperseg=1536, noverlap=768, detrend=False,
+                           scaling="spectrum")
+    # scipy: power of the sine = A^2/2; here sine referenced: 20 lg A -> +3.01 dB (DC and Nyquist excluded)
+    assert np.allclose(st["mean"][1:-1], 10 * np.log10(2 * pxx[1:-1]), atol=1e-9)
+    i = int(np.argmin(np.abs(f - 1000)))
+    assert st["mean"][i] == pytest.approx(DB_SINE_M6, abs=0.01)
+    for k in ("max", "p99", "p75", "p50", "p25", "p5", "p1", "min"):     # a steady sine: all statistics equal
+        assert st[k][i] == pytest.approx(DB_SINE_M6, abs=0.05), k
+    order = [st[k] for k in ("max", "p99", "p75", "p50", "p25", "p5", "p1", "min")]
+    assert all(np.all(a >= b - 1e-9) for a, b in zip(order, order[1:]))
+
+
+def test_welch_percentiles_use_a_subset_for_many_blocks_and_chunks_agree():
+    from audioanalyzer.dsp.spectrogram import welch_statistics
+    p = StftParams(block_len=256, overlap=0.5)
+    x = np.random.default_rng(8).normal(0, 0.1, 200_000)
+    _, nb, a = welch_statistics(x, FS, p)
+    _, _, b = welch_statistics(x, FS, p, chunk_blocks=37)
+    assert nb > 1000 and all(np.allclose(a[k], b[k]) for k in a)
+    _, _, c = welch_statistics(x, FS, p, max_stat_blocks=400)
+    assert np.allclose(c["mean"], a["mean"]) and np.allclose(c["max"], a["max"])
+    assert np.max(np.abs(c["p50"] - a["p50"])) < 1.5            # estimate from 400 of 1561 blocks
+    assert welch_statistics(x[:100], FS, p)[1] == 0

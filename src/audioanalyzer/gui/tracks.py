@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, Q
 
 from ..dsp import StftParams, block_samples, block_spectrum, rms_track
 from ..dsp.level import STAT_KEYS, level_statistics
-from ..dsp.spectrogram import n_blocks_total, spectrogram_blocks, to_log_frequency, window
+from ..dsp.spectrogram import n_blocks_total, spectrogram_blocks, to_log_frequency, welch_statistics, window
 from .state import ViewState
 
 pg.setConfigOptions(imageAxisOrder="row-major", antialias=False)
@@ -73,7 +73,8 @@ class TimePlot(pg.PlotWidget):
             self.getAxis(ax).setPen("k")
             self.getAxis(ax).setTextPen("k")
         self.getAxis("left").setWidth(62)
-        self.region_item = pg.LinearRegionItem(movable=False, brush=REGION_BRUSH, pen=pg.mkPen(None))
+        self.region_item = pg.LinearRegionItem(movable=False, brush=REGION_BRUSH,
+                                               pen=pg.mkPen((230, 170, 0), width=2))   # edges: visible on the spectrogram too
         self.region_item.setZValue(5)
         self.region_item.hide()
         self.addItem(self.region_item, ignoreBounds=True)
@@ -241,6 +242,9 @@ class TrackRow(QWidget):
         self.header.addWidget(self.title)
         self.header.addStretch(1)
         lay.addLayout(self.header)
+        self.header2 = QHBoxLayout()          # optional second line for controls (stays empty if unused)
+        self.header2.setSpacing(6)
+        lay.addLayout(self.header2)
         row = QHBoxLayout()
         row.setSpacing(4)
         row.addWidget(main, 1)
@@ -284,6 +288,17 @@ class _SpecJob(QRunnable):
         generation, x, fs, params, blocks = self.args
         f, t, level = spectrogram_blocks(x, fs, params, blocks)
         self.signals.done.emit(generation, (f, t, level, blocks))
+
+
+class _WelchJob(QRunnable):
+    def __init__(self, generation, x, fs, params, start, stop, signals):
+        super().__init__()
+        self.args = (generation, x, fs, params, start, stop)
+        self.signals = signals
+
+    def run(self):
+        generation, x, fs, params, start, stop = self.args
+        self.signals.done.emit(generation, welch_statistics(x, fs, params, start, stop))
 
 
 class _SpecJobLog(_SpecJob):
@@ -407,14 +422,34 @@ class SpectrogramRow(TrackRow):
         self.side_plot.getAxis("left").setStyle(showValues=False)
         self.side_plot.setXRange(*LEVEL_RANGE, padding=0)
         self.curve = self.side_plot.plot(pen=pg.mkPen("#1f77b4", width=1))
-        sl.addWidget(self.side_plot, 1)
+        side_right = QWidget()
+        sr = QVBoxLayout(side_right)
+        sr.setContentsMargins(0, 0, 0, 0)
+        sr.setSpacing(0)
+        sr.addWidget(self.side_plot, 1)
+        self.side_legend = QLabel()
+        self.side_legend.setWordWrap(True)
+        self.side_legend.hide()
+        sr.addWidget(self.side_legend)
+        sl.addWidget(side_right, 1)
+        # region spectrum (Welch) and its statistics per frequency, same colours as in the RMS track
+        from PySide6.QtCore import QSettings
+        saved = QSettings().value("spectrum/statistics", ",".join(STAT_KEYS), str)
+        self.visible_spec_stats = {k for k in saved.split(",") if k in STAT_KEYS}
+        self.side_mode = "block"
+        self.welch_curves = {k: self.side_plot.plot(pen=pg.mkPen(STAT_STYLE[k][0], width=1)) for k in STAT_KEYS}
+        self.welch_mean = self.side_plot.plot(pen=pg.mkPen("k", width=2))
+        self._welch = None
+        self._welch_generation = 0
+        self._welch_signals = _StatSignals()
+        self._welch_signals.done.connect(self._on_welch)
         # same axis height below both plots, so that the frequencies line up on screen; the side plot copies the
         # frequency range of the spectrogram (a pyqtgraph link would align by pixels and change the range)
         for pl in (self.plot, self.side_plot):
             pl.getAxis("bottom").setHeight(42)
         self.plot.getPlotItem().vb.sigYRangeChanged.connect(
             lambda _vb, r: self.side_plot.setYRange(*r, padding=0))
-        super().__init__(self.tr("Spectrogram and block spectrum"), self.plot, side, 330)
+        super().__init__(self.tr("Spectrogram and block spectrum"), self.plot, side, 360)
         self._build_controls()
         TimeInteraction(self.plot, scroll, axis_wheel=self._freq_wheel)
         self.side_plot.viewport().installEventFilter(self)
@@ -426,6 +461,7 @@ class SpectrogramRow(TrackRow):
         state.view_changed.connect(lambda s, e: self.refresh())
         state.params_changed.connect(self._on_params)
         state.block_changed.connect(self._on_block)
+        state.region_changed.connect(lambda r: self._request_welch())
         self.retranslate()
 
     # ------------------------------------------------------------------ controls in the header
@@ -452,10 +488,18 @@ class SpectrogramRow(TrackRow):
         self.lbl_db = QLabel()
         self.btn_block = QToolButton(checkable=True, checked=True)
         self.btn_spectrum = QToolButton(checkable=True, checked=True)
-        for w in (self.btn_block, self.btn_spectrum, QLabel("  "), self.cmb_n, self.cmb_win, self.cmb_ov, QLabel("  "), self.cmb_axis, self.lbl_f, self.spin_f_lo,
+        self.cmb_side = QComboBox()
+        self.cmb_side.addItems(["", ""])
+        self.cmb_side.activated.connect(lambda i: self.set_side_mode("region" if i == 1 else "block"))
+        self.lbl_side = QLabel()
+        for w in (self.btn_block, self.btn_spectrum, self.cmb_side, self.lbl_side):
+            h.addWidget(w)
+        h2 = self.header2
+        for w in (self.cmb_n, self.cmb_win, self.cmb_ov, QLabel("  "), self.cmb_axis, self.lbl_f, self.spin_f_lo,
                   QLabel("–"), self.spin_f_hi, self.btn_f_reset, QLabel("  "), self.lbl_db, self.spin_db_lo,
                   QLabel("–"), self.spin_db_hi, self.btn_db_reset):
-            h.addWidget(w)
+            h2.addWidget(w)
+        h2.addStretch(1)
         self._sync_stft_controls()
         self.cmb_n.activated.connect(lambda _i: self._set_stft())
         self.cmb_win.activated.connect(lambda _i: self._set_stft())
@@ -509,7 +553,7 @@ class SpectrogramRow(TrackRow):
 
     def retranslate(self):
         self._set_freq_label()
-        self.side_plot.setLabel("bottom", self.tr("Block spectrum"), units="dBFS")
+        self.side_plot.setLabel("bottom", self.tr("Spectrum"), units="dBFS")
         self.colorbar.setLabel("left", self.tr("dBFS"))
         for i, (_, name) in enumerate(self.WINDOWS):
             self.cmb_win.setItemText(i, self.tr(name))
@@ -523,7 +567,12 @@ class SpectrogramRow(TrackRow):
         self.btn_block.setText(self.tr("Block"))
         self.btn_block.setToolTip(self.tr("Show or hide the track \u201cselected block\u201d"))
         self.btn_spectrum.setText(self.tr("Spectrum"))
-        self.btn_spectrum.setToolTip(self.tr("Show or hide the block spectrum"))
+        self.btn_spectrum.setToolTip(self.tr("Show or hide the spectrum on the right"))
+        self.cmb_side.setItemText(0, self.tr("of the block"))
+        self.cmb_side.setItemText(1, self.tr("of the region (Welch)"))
+        self.cmb_side.setToolTip(self.tr("Right panel: spectrum of the selected block, or Welch average and "
+                                         "statistics per frequency over the yellow region (whole file without a "
+                                         "region)"))
         self.lbl_db.setText(self.tr("Colours:"))
         self.btn_f_reset.setText("↺")
         self.btn_f_reset.setToolTip(self.tr("Whole frequency range"))
@@ -578,7 +627,7 @@ class SpectrogramRow(TrackRow):
         lo, hi = self.f_range
         self.set_frequency_range(max(lo, self.F_LOW_LOG) if on else lo, hi)
         self.refresh()
-        self._on_block(self.state.block)
+        self._draw_side()
 
     def set_frequency_range(self, lo: float, hi: float):
         f_min, f_max = self._f_min(), self._nyquist()
@@ -640,6 +689,88 @@ class SpectrogramRow(TrackRow):
         self._sync_stft_controls()
         self._update_title()
         self.refresh()
+        self._request_welch()
+
+    # ------------------------------------------------------------------ right panel: block or region (Welch)
+    def set_side_mode(self, mode: str):
+        self.side_mode = mode
+        self.cmb_side.setCurrentIndex(1 if mode == "region" else 0)
+        self._request_welch()
+        self._draw_side()
+
+    def set_spectrum_statistic_visible(self, key: str, on: bool):
+        from PySide6.QtCore import QSettings
+        (self.visible_spec_stats.add if on else self.visible_spec_stats.discard)(key)
+        QSettings().setValue("spectrum/statistics", ",".join(k for k in STAT_KEYS if k in self.visible_spec_stats))
+        self._draw_side()
+
+    def _welch_range(self) -> tuple[int, int]:
+        st = self.state
+        return st.region if st.region is not None else (0, st.audio.n_samples)
+
+    def _request_welch(self):
+        st = self.state
+        if self.side_mode != "region" or st.audio is None:
+            return
+        a, b = self._welch_range()
+        self._welch = None
+        self._welch_generation += 1
+        QThreadPool.globalInstance().start(_WelchJob(self._welch_generation, st.mono, st.fs, st.stft, a, b,
+                                                     self._welch_signals))
+        self._update_side_label(computing=True)
+
+    def _on_welch(self, generation, result):
+        if generation == self._welch_generation:
+            self._welch = result
+            self._draw_side()
+
+    def _update_side_label(self, computing=False):
+        st = self.state
+        if self.side_mode != "region" or st.audio is None:
+            self.lbl_side.setText("")
+            return
+        if st.region is None:
+            where = self.tr("whole file")
+        else:
+            a, b = (v / st.fs for v in st.region)
+            where = self.tr("{a}–{b} s").format(a=fmt_num(a, 2), b=fmt_num(b, 2))
+        if computing or self._welch is None:
+            self.lbl_side.setText(where + ", " + self.tr("computing…"))
+        else:
+            self.lbl_side.setText(where + ", " + self.tr("{n} blocks").format(n=self._welch[1]))
+
+    def _draw_side(self):
+        region = self.side_mode == "region"
+        self.curve.setVisible(not region)
+        if not region:
+            for c in list(self.welch_curves.values()) + [self.welch_mean]:
+                c.hide()
+            self.side_legend.hide()
+            self._on_block(self.state.block)
+            self._update_side_label()
+            return
+        self._update_side_label()
+        mean_name = self.tr("Welch mean")          # not inside the f-string: lupdate would not find it
+        rows = [f"<span style='color:#000000'>&#9473;</span>&nbsp;{mean_name}"]
+        rows += [f"<span style='color:{STAT_STYLE[k][0]}'>&#9473;</span>&nbsp;"
+                 f"{QCoreApplication.translate('RmsRow', STAT_STYLE[k][1])}"
+                 for k in STAT_KEYS if k in self.visible_spec_stats]
+        self.side_legend.setText("<small>" + " &nbsp;".join(rows) + "</small>")
+        self.side_legend.show()
+        if self._welch is None or not self._welch[2]:
+            for c in list(self.welch_curves.values()) + [self.welch_mean]:
+                c.setData([], [])
+            return
+        f, _, d = self._welch
+        sl = slice(1, None) if self.log_freq else slice(None)
+        self.welch_mean.setData(d["mean"][sl], f[sl])
+        self.welch_mean.show()
+        for k, c in self.welch_curves.items():
+            if k in self.visible_spec_stats:
+                c.setData(d[k][sl], f[sl])
+                c.show()
+            else:
+                c.hide()
 
     def refresh(self):
         st = self.state
@@ -682,7 +813,7 @@ class SpectrogramRow(TrackRow):
 
     def _on_block(self, index: int):
         st = self.state
-        if st.audio is None:
+        if st.audio is None or self.side_mode != "block":
             return
         f, level = block_spectrum(st.mono, st.fs, st.stft, index)
         if self.log_freq:
@@ -695,6 +826,21 @@ class SpectrogramRow(TrackRow):
         a.setChecked(self.log_freq)
         a.toggled.connect(self.set_log_frequency)
         menu.addAction(self.tr("Whole frequency range"), self.reset_frequency_range)
+        sub = menu.addMenu(self.tr("Right panel"))
+        for mode, text in (("block", self.tr("Spectrum of the selected block")),
+                           ("region", self.tr("Spectrum of the region (Welch); whole file without a region"))):
+            act = QAction(text, sub, checkable=True, checked=self.side_mode == mode)
+            act.triggered.connect(lambda _=False, m=mode: self.set_side_mode(m))
+            sub.addAction(act)
+        sub = menu.addMenu(self.tr("Statistics per frequency (region)"))
+        for k in STAT_KEYS:
+            act = QAction(QCoreApplication.translate("RmsRow", STAT_STYLE[k][1]), sub, checkable=True,
+                          checked=k in self.visible_spec_stats)
+            act.toggled.connect(lambda on, k=k: self.set_spectrum_statistic_visible(k, on))
+            sub.addAction(act)
+        sub.addSeparator()
+        sub.addAction(self.tr("Show all"), lambda: [self.set_spectrum_statistic_visible(k, True) for k in STAT_KEYS])
+        sub.addAction(self.tr("Hide all"), lambda: [self.set_spectrum_statistic_visible(k, False) for k in STAT_KEYS])
 
 
 def channel_label(widget: QObject, state: ViewState) -> str:
@@ -894,7 +1040,7 @@ class RmsRow(TrackRow):
                                                              "anchors": [(0, 1), (0, 1)]})
         self.ref_line.setZValue(15)
         self.plot.addItem(self.ref_line, ignoreBounds=True)
-        super().__init__(self.tr("RMS level"), self.plot, self.legend, 200)
+        super().__init__(self.tr("RMS level"), self.plot, self.legend, 230)
         self._offset_shown = state.level_offset
         self.plot.setYRange(*(np.array(self.RANGE_DBFS) + self._offset_shown), padding=0)
         self._build_controls()
@@ -924,11 +1070,13 @@ class RmsRow(TrackRow):
         self.lbl_floor = QLabel()
         self.spin_floor = _small_spin(-300, 200, 0, "", 10)
         self.spin_floor.valueChanged.connect(lambda v: self.set_floor(v - self.state.level_offset))
-        for w in (self.lbl_region, QLabel("  "), self.cmb_block, QLabel("  "), self.lbl_floor, self.spin_floor,
+        h.addWidget(self.lbl_region)
+        for w in (self.cmb_block, QLabel("  "), self.lbl_floor, self.spin_floor,
                   QLabel("  "), self.chk_ref, self.spin_ref,
                   QLabel("  "), self.chk_cal, self.spin_cal_dbfs, self.lbl_corr, self.spin_cal_level,
                   self.btn_cal_region):
-            h.addWidget(w)
+            self.header2.addWidget(w)
+        self.header2.addStretch(1)
         st = self.state
         self.chk_ref.toggled.connect(lambda on: st.set_reference(on))
         self.spin_ref.valueChanged.connect(lambda v: st.set_reference(True, v))
@@ -1005,7 +1153,8 @@ class RmsRow(TrackRow):
         self._on_levels()
 
     def _update_legend(self):
-        rows = [f"<span style='color:#000000'>&#9473;&#9473;</span> <b>{self.tr('RMS')}</b>"]
+        rms_name = self.tr("RMS")                  # not inside the f-string: lupdate would not find it
+        rows = [f"<span style='color:#000000'>&#9473;&#9473;</span> <b>{rms_name}</b>"]
         for k in STAT_KEYS:
             if k in self.visible_stats:
                 rows.append(f"<span style='color:{STAT_STYLE[k][0]}'>&#9473;&#9473;</span> "
