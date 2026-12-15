@@ -137,7 +137,7 @@ def to_log_frequency(level: np.ndarray, f: np.ndarray, f_low: float, n_rows: int
     return grid, level[:, i0] * (1.0 - w) + level[:, i0 + 1] * w
 
 
-SPEC_STAT_PERCENT = {"p99": 99.0, "p75": 75.0, "p50": 50.0, "p25": 25.0, "p5": 5.0, "p1": 1.0}
+SPEC_STAT_PERCENT = {"p99": 99.0, "p95": 95.0, "p75": 75.0, "p50": 50.0, "p25": 25.0, "p5": 5.0, "p1": 1.0}
 
 
 def _amplitude_factors(n_fft: int) -> np.ndarray:
@@ -154,7 +154,7 @@ def welch_statistics(x: np.ndarray, fs: float, params: StftParams, start: int = 
 
     Same framing, window and level convention as :func:`spectrogram` (a sine with peak A on a bin reads
     20*lg(A) dBFS). ``"mean"`` is the Welch periodogram: the power averaged over all blocks of the section, in dB.
-    ``"max"``, ``"min"`` and the percentiles ``"p99" ... "p1"`` describe how the level of each frequency is
+    ``"max"``, ``"min"`` and the percentiles ``"p99", "p95" ... "p1"`` describe how the level of each frequency is
     distributed over the blocks. Max, min and mean use every block; the percentiles use at most
     ``max_stat_blocks`` evenly spaced blocks (all blocks if there are fewer).
 

@@ -410,7 +410,7 @@ def test_rms_statistics_curves_and_floor(win, qtbot):
     win.channel_actions["left"].trigger()
     qtbot.waitUntil(lambda: row._stats is not None, timeout=5000)
     vis = {k for k, c in row.stat_curves.items() if c.isVisible()}
-    assert vis == {"max", "p99", "p75", "p50", "p25", "p5", "p1", "min"}        # all shown by default
+    assert vis == {"max", "p99", "p95", "p75", "p50", "p25", "p5", "p1", "min"}        # all shown by default
     _, mx = row.stat_curves["max"].getData()
     assert np.allclose(mx, -6.02, atol=0.02)
     _, mn = row.stat_curves["min"].getData()

@@ -53,8 +53,8 @@ def rms_track(x: np.ndarray, fs: float, block_len: int, hop: int | None = None, 
 
 # Statistics of the instantaneous magnitude |x(k)| per block, as levels 20*lg|x| in dBFS. A full-scale sine has
 # a maximum of 0 dBFS, matching the AES17 RMS level. Percentile p: p % of the samples in the block are smaller.
-STAT_KEYS = ("max", "p99", "p75", "p50", "p25", "p5", "p1", "min")
-STAT_PERCENT = {"p99": 99.0, "p75": 75.0, "p50": 50.0, "p25": 25.0, "p5": 5.0, "p1": 1.0}
+STAT_KEYS = ("max", "p99", "p95", "p75", "p50", "p25", "p5", "p1", "min")
+STAT_PERCENT = {"p99": 99.0, "p95": 95.0, "p75": 75.0, "p50": 50.0, "p25": 25.0, "p5": 5.0, "p1": 1.0}
 
 
 def level_statistics(x: np.ndarray, fs: float, block_len: int, hop: int | None = None,

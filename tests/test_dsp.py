@@ -121,7 +121,7 @@ def test_level_statistics_of_a_sine():
     for key, p in (("p50", 0.5), ("p25", 0.25), ("p75", 0.75)):
         assert np.allclose(st[key], 20 * np.log10(0.5 * np.sin(p * np.pi / 2)), atol=0.15), key
     assert np.all(st["min"] < -100)                # the sine passes through zero (sample exactly 0)
-    order = [st[k] for k in ("max", "p99", "p75", "p50", "p25", "p5", "p1", "min")]
+    order = [st[k] for k in ("max", "p99", "p95", "p75", "p50", "p25", "p5", "p1", "min")]
     assert all(np.all(a >= b) for a, b in zip(order, order[1:]))
 
 
@@ -146,9 +146,9 @@ def test_welch_mean_equals_scipy_and_sine_level():
     assert np.allclose(st["mean"][1:-1], 10 * np.log10(2 * pxx[1:-1]), atol=1e-9)
     i = int(np.argmin(np.abs(f - 1000)))
     assert st["mean"][i] == pytest.approx(DB_SINE_M6, abs=0.01)
-    for k in ("max", "p99", "p75", "p50", "p25", "p5", "p1", "min"):     # a steady sine: all statistics equal
+    for k in ("max", "p99", "p95", "p75", "p50", "p25", "p5", "p1", "min"):     # a steady sine: all statistics equal
         assert st[k][i] == pytest.approx(DB_SINE_M6, abs=0.05), k
-    order = [st[k] for k in ("max", "p99", "p75", "p50", "p25", "p5", "p1", "min")]
+    order = [st[k] for k in ("max", "p99", "p95", "p75", "p50", "p25", "p5", "p1", "min")]
     assert all(np.all(a >= b - 1e-9) for a, b in zip(order, order[1:]))
 
 
@@ -163,3 +163,11 @@ def test_welch_percentiles_use_a_subset_for_many_blocks_and_chunks_agree():
     assert np.allclose(c["mean"], a["mean"]) and np.allclose(c["max"], a["max"])
     assert np.max(np.abs(c["p50"] - a["p50"])) < 1.5            # estimate from 400 of 1561 blocks
     assert welch_statistics(x[:100], FS, p)[1] == 0
+
+
+def test_level_statistics_p95():
+    from audioanalyzer.dsp.level import level_statistics
+    x = sine(1000, FS, 1.0)
+    _, st = level_statistics(x, FS, 4800)
+    assert np.allclose(st["p95"], 20 * np.log10(0.5 * np.sin(0.95 * np.pi / 2)), atol=0.1)
+    assert np.all(st["p99"] >= st["p95"]) and np.all(st["p95"] >= st["p75"])

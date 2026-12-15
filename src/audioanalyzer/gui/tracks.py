@@ -467,8 +467,8 @@ class SpectrogramRow(TrackRow):
         sl.addWidget(side_right, 1)
         # region spectrum (Welch) and its statistics per frequency, same colours as in the RMS track
         from PySide6.QtCore import QSettings
-        saved = QSettings().value("spectrum/statistics", ",".join(STAT_KEYS), str)
-        self.visible_spec_stats = {k for k in saved.split(",") if k in STAT_KEYS}
+        hidden = QSettings().value("spectrum/hidden_statistics", "", str).split(",")
+        self.visible_spec_stats = {k for k in STAT_KEYS if k not in hidden}   # new statistics: shown
         self.side_mode = "block"
         self.welch_curves = {k: self.side_plot.plot(pen=pg.mkPen(STAT_STYLE[k][0], width=1)) for k in STAT_KEYS}
         self.welch_mean = self.side_plot.plot(pen=pg.mkPen("k", width=2))
@@ -743,7 +743,8 @@ class SpectrogramRow(TrackRow):
     def set_spectrum_statistic_visible(self, key: str, on: bool):
         from PySide6.QtCore import QSettings
         (self.visible_spec_stats.add if on else self.visible_spec_stats.discard)(key)
-        QSettings().setValue("spectrum/statistics", ",".join(k for k in STAT_KEYS if k in self.visible_spec_stats))
+        QSettings().setValue("spectrum/hidden_statistics",
+                             ",".join(k for k in STAT_KEYS if k not in self.visible_spec_stats))
         self._draw_side()
 
     def _welch_range(self) -> tuple[int, int]:
@@ -1046,6 +1047,7 @@ class _StatJob(QRunnable):
 STAT_STYLE = {   # key: (colour, translatable name)
     "max": ("#d62728", QT_TRANSLATE_NOOP("RmsRow", "Max")),
     "p99": ("#ff7f0e", QT_TRANSLATE_NOOP("RmsRow", "99 %")),
+    "p95": ("#8c564b", QT_TRANSLATE_NOOP("RmsRow", "95 %")),
     "p75": ("#bcbd22", QT_TRANSLATE_NOOP("RmsRow", "75 %")),
     "p50": ("#2ca02c", QT_TRANSLATE_NOOP("RmsRow", "50 % (median)")),
     "p25": ("#17becf", QT_TRANSLATE_NOOP("RmsRow", "25 %")),
@@ -1068,8 +1070,8 @@ class RmsRow(TrackRow):
         self.state = state
         s = QSettings()
         self.floor_dbfs = s.value("rms/floor_dbfs", -100.0, float)
-        saved = s.value("rms/statistics", ",".join(STAT_KEYS), str)
-        self.visible_stats = {k for k in saved.split(",") if k in STAT_KEYS}
+        hidden = s.value("rms/hidden_statistics", "", str).split(",")
+        self.visible_stats = {k for k in STAT_KEYS if k not in hidden}        # new statistics: shown
         self.plot = TimePlot(state, show_block=False)
         self.plot.getAxis("left").enableAutoSIPrefix(False)
         self.legend = QLabel()                       # legend in the side panel, not over the curves
@@ -1223,7 +1225,7 @@ class RmsRow(TrackRow):
             self.visible_stats.add(key)
         else:
             self.visible_stats.discard(key)
-        QSettings().setValue("rms/statistics", ",".join(k for k in STAT_KEYS if k in self.visible_stats))
+        QSettings().setValue("rms/hidden_statistics", ",".join(k for k in STAT_KEYS if k not in self.visible_stats))
         self._update_legend()
         self._draw()
 
