@@ -53,6 +53,8 @@ class MainWindow(QMainWindow):
                      "rms": RmsRow(self.state, self.scroll)}
         self.rows["spectrogram"].block_row_toggled.connect(lambda on: self._set_track_visible("block", on))
         self.rows["spectrogram"].colormap_changed.connect(lambda k: self._on_colormap_changed(k))
+        self.rows["spectrogram"].hover_mode_changed.connect(
+            lambda m: [a.setChecked(k == m) for k, a in self.hover_actions.items()])
         for key, row in self.rows.items():
             self.track_layout.addWidget(row)
             row.hide_requested.connect(lambda k=key: self._set_track_visible(k, False))
@@ -154,6 +156,15 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda _=False, c=ch: self.state.set_channel(c))
             self.channel_group.addAction(a)
             self.channel_actions[ch] = a
+        self.menu_hover = self.menu_view.addMenu("")
+        self.hover_group = QActionGroup(self)
+        self.hover_actions = {}
+        for mode, _ in SpectrogramRow.HOVER_MODES:
+            act = self.menu_hover.addAction("")
+            act.setCheckable(True)
+            act.triggered.connect(lambda _=False, m=mode: self.rows["spectrogram"].set_hover_mode(m))
+            self.hover_group.addAction(act)
+            self.hover_actions[mode] = act
         self.act_a4 = self.menu_view.addAction("", lambda: self.rows["spectrogram"].ask_a4())
         self.menu_cmap = self.menu_view.addMenu("")
         self.cmap_group = QActionGroup(self)
@@ -230,6 +241,10 @@ class MainWindow(QMainWindow):
         for key, a in self.track_actions.items():
             a.setText(names[key])
         self.menu_cmap.setTitle(self.tr("Spectrogram colour map"))
+        self.menu_hover.setTitle(self.tr("Mouse information in the spectrogram"))
+        for mode, name in SpectrogramRow.HOVER_MODES:
+            self.hover_actions[mode].setText(QCoreApplication.translate("SpectrogramRow", name))
+            self.hover_actions[mode].setChecked(mode == self.rows["spectrogram"].hover_mode)
         self.act_a4.setText(self.tr("Reference pitch A4 for note names ({f} Hz)…").format(f=fmt_num(self.state.a4, 1)))
         from .tracks import COLORMAPS
         spec = self.rows["spectrogram"]

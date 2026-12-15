@@ -461,6 +461,8 @@ def _small_spin(lo, hi, decimals, suffix, step) -> QDoubleSpinBox:
 
 class SpectrogramRow(TrackRow):
     block_row_toggled = Signal(bool)     # button "selected block" in the header
+    hover_mode_changed = Signal(str)
+    BASE_HEIGHT = 360
     colormap_changed = Signal(str)
     """Spectrogram, colour bar with two handles (dB range) and the block spectrum, which follows the dB range
     and the frequency axis (linear or logarithmic, zoomable)."""
@@ -531,7 +533,13 @@ class SpectrogramRow(TrackRow):
             pl.getAxis("bottom").setHeight(42)
         self.plot.getPlotItem().vb.sigYRangeChanged.connect(
             lambda _vb, r: self.side_plot.setYRange(*r, padding=0))
-        super().__init__(self.tr("Spectrogram and block spectrum"), self.plot, side, 360)
+        super().__init__(self.tr("Spectrogram and block spectrum"), self.plot, side, self.BASE_HEIGHT)
+        from PySide6.QtCore import QSettings
+        self.info_line = QLabel()                         # hover information "below the spectrogram"
+        self.info_line.setContentsMargins(64, 0, 0, 0)
+        self.layout().addWidget(self.info_line)
+        self.hover_mode = "mouse"
+        self.set_hover_mode(QSettings().value("spectrum/hover_mode", "mouse", str))
         self._build_controls()
         TimeInteraction(self.plot, scroll, axis_wheel=self._freq_wheel, rect_zoom=self.zoom_to_rectangle)
         self.side_plot.viewport().installEventFilter(self)
@@ -792,15 +800,44 @@ class SpectrogramRow(TrackRow):
         label.move(max(0, x), max(0, y))
         label.raise_()
 
+    HOVER_MODES = (("mouse", QT_TRANSLATE_NOOP("SpectrogramRow", "At the mouse")),
+                   ("below", QT_TRANSLATE_NOOP("SpectrogramRow", "In a line below the spectrogram")),
+                   ("off", QT_TRANSLATE_NOOP("SpectrogramRow", "Off")))
+
+    def set_hover_mode(self, mode: str):
+        """Where time/frequency/note/level are shown: at the mouse, in a line below the plot, or not at all."""
+        from PySide6.QtCore import QSettings
+        self.hover_mode = mode
+        QSettings().setValue("spectrum/hover_mode", mode)
+        self.hover.hide()
+        self.side_hover.hide()
+        self.info_line.setText("")
+        self.info_line.setVisible(mode == "below")
+        self.setFixedHeight(self.BASE_HEIGHT + (self.info_line.sizeHint().height() if mode == "below" else 0))
+        self.hover_mode_changed.emit(mode)
+
+    def _show_info(self, label: QLabel, plot, scene_pos, text: str):
+        if self.hover_mode == "mouse":
+            label.setText(text)
+            self._place(label, plot, scene_pos)
+            label.show()
+        elif self.hover_mode == "below":
+            self.info_line.setText(text.replace("\n", "    "))
+
+    def _hide_info(self, label: QLabel):
+        label.hide()
+        if self.hover_mode == "below":
+            self.info_line.setText("")
+
     def _on_hover(self, scene_pos):
         vb = self.plot.getPlotItem().vb
         if self.state.audio is None or not vb.sceneBoundingRect().contains(scene_pos):
-            self.hover.hide()
+            self._hide_info(self.hover)
             return
         p = vb.mapSceneToView(scene_pos)
         f = 10 ** p.y() if self.log_freq else p.y()
         if not 0 < f <= self._nyquist():
-            self.hover.hide()
+            self._hide_info(self.hover)
             return
         level = None
         if self._spec_data is not None:
@@ -811,19 +848,17 @@ class SpectrogramRow(TrackRow):
                     i -= 1
                 j = int(np.argmin(np.abs(fr - f)))
                 level = float(lv[i, j])
-        self.hover.setText(self._hover_text(f, level, p.x()))
-        self._place(self.hover, self.plot, scene_pos)
-        self.hover.show()
+        self._show_info(self.hover, self.plot, scene_pos, self._hover_text(f, level, p.x()))
 
     def _on_side_hover(self, scene_pos):
         vb = self.side_plot.getPlotItem().vb
         if self.state.audio is None or not vb.sceneBoundingRect().contains(scene_pos):
-            self.side_hover.hide()
+            self._hide_info(self.side_hover)
             return
         p = vb.mapSceneToView(scene_pos)
         f = 10 ** p.y() if self.log_freq else p.y()
         if not 0 < f <= self._nyquist():
-            self.side_hover.hide()
+            self._hide_info(self.side_hover)
             return
         curve = self.welch_mean if self.side_mode == "region" else self.curve
         xs, ys = curve.getData()
@@ -831,14 +866,13 @@ class SpectrogramRow(TrackRow):
         if xs is not None and len(xs):
             freqs = 10 ** ys if self.log_freq and curve.opts.get("logMode", [False, False])[1] else ys
             level = float(xs[int(np.argmin(np.abs(np.asarray(freqs) - f)))])
-        self.side_hover.setText(self._hover_text(f, level))
-        self._place(self.side_hover, self.side_plot, scene_pos)
-        self.side_hover.show()
+        self._show_info(self.side_hover, self.side_plot, scene_pos,
+                        self.tr("Spectrum:") + " " + self._hover_text(f, level))
 
     def eventFilter(self, obj, ev):
         if ev.type() == QEvent.Type.Leave:
-            self.hover.hide()
-            self.side_hover.hide()
+            self._hide_info(self.hover)
+            self._hide_info(self.side_hover)
             return False
         if (ev.type() == QEvent.Type.Wheel and self.state.audio is not None
                 and obj is self.side_plot.viewport()):                        # wheel over the block spectrum
@@ -1015,6 +1049,13 @@ class SpectrogramRow(TrackRow):
         a.setChecked(self.log_freq)
         a.toggled.connect(self.set_log_frequency)
         menu.addAction(self.tr("Whole frequency range"), self.reset_frequency_range)
+        sub = menu.addMenu(self.tr("Mouse information (time, frequency, note, level)"))
+        group = QActionGroup(sub)
+        for mode, name in self.HOVER_MODES:
+            act = QAction(self.tr(name), sub, checkable=True, checked=mode == self.hover_mode)
+            act.triggered.connect(lambda _=False, m=mode: self.set_hover_mode(m))
+            group.addAction(act)
+            sub.addAction(act)
         menu.addAction(self.tr("Reference pitch A4 ({f} Hz)…").format(f=fmt_num(self.state.a4, 1)),
                        self.ask_a4)
         sub = menu.addMenu(self.tr("Colour map"))

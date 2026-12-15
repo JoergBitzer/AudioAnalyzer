@@ -581,3 +581,26 @@ def test_recent_files_menu(win, write):
     assert not missing.isEnabled()
     [a for a in win.menu_recent.actions() if a.text() in ("Clear list", "Liste leeren")][0].trigger()
     assert win.recent_files() == []
+
+
+def test_hover_modes_mouse_below_off(win, qtbot):
+    row = win.rows["spectrogram"]
+    st = win.state
+    qtbot.waitUntil(lambda: row._spec_data is not None, timeout=5000)
+    scene = row.plot.getPlotItem().vb.mapViewToScene(QPointF(sum(st.view) / 2, 1000.0))
+    assert row.hover_mode == "mouse" and not row.info_line.isVisible()
+    win.hover_actions["below"].trigger()
+    h0 = row.height()
+    row._on_hover(scene)
+    assert row.info_line.isVisible() and "Hz" in row.info_line.text() and not row.hover.isVisible()
+    assert "\n" not in row.info_line.text()
+    row._hide_info(row.hover)
+    assert row.info_line.text() == ""
+    row.set_hover_mode("off")
+    assert win.hover_actions["off"].isChecked()
+    row._on_hover(scene)
+    assert not row.hover.isVisible() and not row.info_line.isVisible() and row.height() < h0
+    from audioanalyzer.gui.tracks import SpectrogramRow
+    other = SpectrogramRow(st, None)                 # the choice is saved
+    qtbot.addWidget(other)
+    assert other.hover_mode == "off"
