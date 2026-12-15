@@ -71,6 +71,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest      # Tests ohne Bildschir
 .venv/bin/python tools/update_translations.py             # Übersetzungslisten aktualisieren / update translations
 ```
 
+**Eigene Spur bauen / build your own lane:** [docs/neue_spur.md](docs/neue_spur.md) – Schritt für Schritt mit Beispiel (Clipping und Lücken) und Git-Ablauf bis zum Pull Request (Deutsch). Neue Funktionen entstehen auf eigenen Branches / new features are developed on their own branches.
+
 Übersetzungen / translations: `src/audioanalyzer/i18n/translations/audioanalyzer_<sprache>.ts` (Qt Linguist). Eine neue Sprache braucht nur eine neue Datei / a new language needs only a new file.
 
 Lizenz / licence: [MIT](LICENSE), © 2026 Joerg Bitzer @ Jade University of Applied Sciences.
