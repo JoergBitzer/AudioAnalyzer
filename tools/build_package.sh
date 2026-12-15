@@ -11,7 +11,8 @@ $PY tools/update_translations.py >/dev/null
 $PY tools/render_icons.py
 $PY -m PyInstaller --noconfirm --clean packaging/audioanalyzer.spec
 # self-test of the built program: open a short test file, load the audio library, exit
-TEST=$(mktemp -d)/selftest.wav
+mkdir -p build                       # relative path: valid for bash and for Windows programs alike
+TEST=build/selftest.wav
 $PY -c "import numpy as np, soundfile as sf; sf.write('$TEST', 0.3*np.sin(2*np.pi*440*np.arange(48000)/48000), 48000)"
 case "$(uname -s)" in
   Linux)

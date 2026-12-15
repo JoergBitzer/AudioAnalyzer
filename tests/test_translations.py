@@ -53,7 +53,9 @@ def test_no_literal_translation_inside_f_strings():
 
 def test_settings_are_isolated_per_test(tmp_path):
     from PySide6.QtCore import QSettings
-    assert str(tmp_path) in QSettings().fileName()      # INI file in the test's own folder, on every platform
+    from pathlib import Path
+    ini = Path(QSettings().fileName()).resolve()        # Qt writes "/" even on Windows
+    assert tmp_path.resolve() in ini.parents            # INI file in the test's own folder, on every platform
 
 
 def test_qt_standard_buttons_are_translated(qapp):
