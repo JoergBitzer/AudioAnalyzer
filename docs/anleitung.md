@@ -38,6 +38,8 @@ Danach finden Sie AudioAnalyzer im Startmenü. Im Explorer steht er bei WAV, FLA
 
 ### 1.2 macOS (Apple Silicon: M1 und neuer)
 
+> **Hinweis:** Das macOS-Paket wird automatisch gebaut und geprüft, wurde aber noch nicht auf einem echten Mac ausprobiert. Wenn etwas nicht klappt, melden Sie es bitte (Abschnitt 9) oder installieren Sie aus dem Quelltext (Abschnitt 1.4).
+
 1. `AudioAnalyzer-<version>-macos-arm64.zip` herunterladen; Safari entpackt es meist selbst, sonst doppelt anklicken.
 2. `AudioAnalyzer.app` in den Ordner **Programme** ziehen.
 3. **Erster Start:**

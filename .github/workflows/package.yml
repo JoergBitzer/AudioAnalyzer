@@ -72,6 +72,10 @@ jobs:
           prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}
           generate_release_notes: true
           body: |
-            Test build. Windows: run the setup.exe (unsigned: "More info" -> "Run anyway").
+            Installation: see docs/anleitung.md (German student guide).
+            Windows: run the setup.exe (unsigned: "More info" -> "Run anyway").
             macOS (Apple Silicon): unzip, then right-click AudioAnalyzer.app -> Open (unsigned app).
             Linux: unpack the tar.gz and run AudioAnalyzer/AudioAnalyzer.
+
+            **Tested on Windows and Linux. Not tested on macOS:** the macOS package is built and passes the
+            automatic tests in CI, but it has not been tried on a real Mac. Please report problems as an issue.
